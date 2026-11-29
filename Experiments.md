@@ -75,3 +75,101 @@ La comunicación se realizará directamente mediante LoRa, sin utilizar Wi-Fi, M
 El sketch inicial de intercambio de mensajes y ACK, junto con las instrucciones
 de carga y prueba, está en
 [`arduino_code/tamacodi_lora_test`](./arduino_code/tamacodi_lora_test/README.md).
+
+### Cuarta prueba. Integración de la Heltec ESP32 LoRa 32 V4 con pantalla TFT
+
+**Objetivo:** Conectar una placa Heltec ESP32 LoRa 32 V4 con la pantalla TFT LCD 3.5 Pulgadas ILI9488 480x320 SPI Serial 4 Hilos y validar su funcionamiento, como paso previo a migrar la interfaz de TamaCoDi y unirla con la comunicación LoRa.
+
+**Actividades:**
+1. Conectar la pantalla ILI9488 a los GPIO 38 a 42 del header J3, sin ocupar los pines del transceptor LoRa, la pantalla OLED, el amplificador de radio ni el USB.
+2. Configurar `TFT_eSPI` mediante `tft_setup.h`, usando un bus SPI distinto al del SX1262.
+3. Cargar un sketch de prueba que muestre un marco, barras de color rojo, verde y azul, y un contador de segundos.
+4. Verificar que la imagen se vea en orientación horizontal, completa en los cuatro bordes, con los colores correctos y sin píxeles erróneos.
+5. Confirmar en el Monitor Serie a 115200 baudios que la resolución configurada es 480 x 320 y que el contador avanza sin reinicios.
+
+**Resultado esperado:**
+
+La pantalla TFT muestra correctamente la imagen de prueba de forma estable, controlada por la Heltec ESP32 LoRa 32 V4, con un cableado que permita usar después la radio LoRa al mismo tiempo.
+
+**Nota de arquitectura:**
+
+Esta prueba no utiliza LoRa, Wi-Fi, panel táctil ni microSD. Los GPIO 38 a 42 corresponden al conector GNSS, por lo que no se debe conectar un módulo GNSS al mismo tiempo. Una vez validada la pantalla, se migrará a la Heltec la interfaz desarrollada con la ESP32-WROOM-32 y se integrará con la comunicación de la tercera prueba.
+
+El cableado, el sketch y las instrucciones de carga están en
+[`arduino_code/tamacodi_heltec_tft_test`](./arduino_code/tamacodi_heltec_tft_test/README.md).
+
+### Quinta prueba. Integración de la Heltec ESP32 LoRa 32 V4 con pantalla TFT, teclado matricial y microSD
+
+**Objetivo:** Conectar a una placa Heltec ESP32 LoRa 32 V4 la pantalla TFT ILI9488, un lector de memoria microSD y un teclado matricial 4x4, y validar que funcionen juntos con un cableado que deje libres los pines necesarios para la comunicación LoRa.
+
+**Actividades:**
+1. Conservar el cableado de la pantalla TFT validado en la cuarta prueba.
+2. Conectar el lector microSD a 3.3 V, compartiendo con la pantalla las líneas MOSI (GPIO 41) y SCK (GPIO 42), con MISO en GPIO 6 y CS en GPIO 35.
+3. Conectar el teclado matricial usando cuatro filas (GPIO 44, 43, 34 y 3) y tres columnas (GPIO 4, 47 y 48). La columna de las teclas A, B, C y D no se utiliza.
+4. Cargar el sketch de periféricos y comprobar que la microSD se detecta, muestra su capacidad y permite escribir y leer un archivo.
+5. Presionar las 12 teclas y confirmar que cada una aparece correctamente en la pantalla.
+6. Ingresar un monto en centavos, borrarlo con `*` y guardarlo con `#` en el archivo `tamacodi_cobros.csv` de la microSD.
+7. Verificar que la pantalla se mantenga estable mientras se accede a la microSD.
+
+**Resultado esperado:**
+
+La Heltec muestra en la pantalla TFT las teclas y el monto capturados con el teclado matricial, y guarda los montos en la microSD sin errores en la pantalla ni en la tarjeta.
+
+**Nota de arquitectura:**
+
+La pantalla TFT y la microSD comparten un bus SPI y se seleccionan mediante pines CS independientes; el transceptor LoRa utiliza otro bus. Esta prueba no utiliza LoRa, Wi-Fi, audio ni panel táctil. El módulo de audio MAX98357A se dejó pendiente: para incorporarlo habrá que usar los GPIO 15 y 16, que requieren soldadura, o un expansor I2C para el teclado.
+
+El cableado, el diagrama de conexiones, el sketch y las instrucciones de carga están en
+[`arduino_code/tamacodi_heltec_perifericos_test`](./arduino_code/tamacodi_heltec_perifericos_test/README.md).
+
+### Sexta prueba. Aplicación TamaCoDi: mascota virtual para gestionar cobros
+
+**Objetivo:** Integrar en una Heltec ESP32 LoRa 32 V4 la pantalla TFT, el teclado matricial y la microSD en una aplicación de cobros con códigos QR, inspirada en una mascota virtual, que reemplace al simulador web de la segunda prueba.
+
+**Actividades:**
+1. Crear la aplicación en `arduino_code/tamacodi_app`, con los menús Cobro QR, Cobro por teléfono, Historial, Clientes, Reportes y Ajustes controlados con el teclado.
+2. Diseñar una mascota propia con animaciones por pantalla y reacciones a los cobros, niveles, energía y descanso.
+3. Solicitar el QR a Pey por Wi‑Fi sin detener las animaciones y confirmar manualmente el resultado de cada cobro.
+4. Guardar cobros y clientes en la microSD y mostrar totales del día, meta diaria y los últimos siete días.
+5. Validar los flujos en modo demo, sin llamar a la API de Pey.
+6. Probar el teclado físico, la lectura del QR desde un teléfono y un cobro real de monto pequeño.
+
+**Resultado esperado:**
+
+Registrar y consultar cobros desde el dispositivo, sin computadora, con una interfaz fluida y una mascota que refleje la actividad de ventas.
+
+**Nota de arquitectura:**
+
+Esta prueba usa Wi‑Fi para obtener el QR; la integración con LoRa queda pendiente. La aplicación no verifica pagos: el usuario los confirma después de revisar su banco. El cobro por teléfono solo registra una solicitud pendiente. El token de Pey se compila en el firmware y es extraíble de la flash.
+
+Las instrucciones de carga y uso están en
+[`arduino_code/tamacodi_app`](./arduino_code/tamacodi_app/README.md).
+
+### Séptima prueba. Generación y visualización del QR de cobro real con la API de Pey
+
+**Objetivo:** Comprobar que la aplicación TamaCoDi solicita un cobro real a la API de Pey desde la Heltec ESP32 LoRa 32 V4 y muestra en la pantalla TFT un código QR que pueda leerse correctamente con un teléfono.
+
+**Actividades:**
+1. Ampliar el código QR para que ocupe toda la altura de la pantalla, dejando el monto, la mascota y las teclas disponibles a la derecha.
+2. Mostrar en la pantalla el código de error cuando Pey rechace la solicitud y registrar en el Monitor Serie el estado HTTP, la causa de los errores, el largo del `qrString` y el tamaño del QR, sin imprimir el token.
+3. Ajustar la animación de la mascota para que los brazos salgan por debajo de las mejillas.
+4. Desactivar el modo demo en Ajustes, verificar la conexión Wi‑Fi y generar un cobro de monto pequeño, por ejemplo $1.00.
+5. Escanear el código QR con una aplicación bancaria compatible y comprobar que el monto y el concepto sean correctos.
+6. Probar las opciones de dejar el cobro pendiente y cancelarlo, y revisar que queden registrados en la microSD.
+
+**Resultado esperado:**
+
+La pantalla TFT muestra el QR de cobro generado por Pey, la aplicación bancaria lo reconoce con el monto capturado en el teclado y el resultado del cobro queda guardado en la microSD.
+
+**Resultado obtenido (29/11/2026):**
+
+Se confirmó que la aplicación genera adecuadamente el código QR de cobro real
+con la API de Pey. Quedan por registrar la lectura con la aplicación bancaria
+(monto y concepto) y las opciones de dejar pendiente y cancelar el cobro.
+
+**Nota de arquitectura:**
+
+La solicitud se envía por HTTPS a través de Wi‑Fi a `POST https://api.pey.mx/codi/qr`, en una tarea independiente para no detener las animaciones. Cada ejecución en modo real crea una solicitud de cobro en Pey. La confirmación del pago sigue siendo manual y la comunicación LoRa queda pendiente.
+
+El código y las instrucciones de uso están en
+[`arduino_code/tamacodi_app`](./arduino_code/tamacodi_app/README.md).

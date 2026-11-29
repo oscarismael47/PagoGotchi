@@ -1,0 +1,44 @@
+// Pines, limites y distribucion de la pantalla.
+// Los pines de la TFT estan en tft_setup.h (deben coincidir con el diagrama
+// hardware/diagrama_conexiones.png).
+#pragma once
+
+#include <Arduino.h>
+
+constexpr uint8_t SD_CS_PIN = 35;
+constexpr uint32_t SD_FREQUENCY = 4000000;
+constexpr uint8_t KEYPAD_ROW_PINS[4] = {44, 43, 34, 3};
+constexpr uint8_t KEYPAD_COL_PINS[3] = {4, 47, 48};
+
+constexpr uint32_t MAX_AMOUNT_CENTS = 99999999;
+constexpr uint32_t DEFAULT_GOAL_CENTS = 50000;
+constexpr uint8_t PHONE_DIGITS = 10;
+
+// Centro de Mexico: UTC-6 sin horario de verano.
+constexpr char TIME_ZONE[] = "CST6";
+constexpr int32_t TIME_OFFSET_SECONDS = -6 * 3600;
+
+// Permite pulsar teclas desde el Monitor Serie. Desactivalo fuera de pruebas.
+constexpr bool SERIAL_TEST_KEYS = true;
+
+constexpr uint32_t SLEEP_AFTER_MS = 60000;
+constexpr uint32_t PET_FRAME_MS = 66;
+
+// Pantalla 480 x 320: encabezado, contenido a la izquierda, mascota a la
+// derecha y pie con las teclas disponibles.
+constexpr int16_t SCREEN_W = 480;
+constexpr int16_t SCREEN_H = 320;
+constexpr int16_t HEADER_H = 36;
+constexpr int16_t FOOTER_Y = 296;
+constexpr int16_t CONTENT_X = 8;
+constexpr int16_t CONTENT_Y = 42;
+constexpr int16_t CONTENT_W = 284;
+constexpr int16_t CONTENT_H = 250;
+constexpr int16_t PANEL_X = 298;
+constexpr int16_t PANEL_Y = 42;
+constexpr int16_t PANEL_W = 176;
+constexpr int16_t PANEL_H = 250;
+constexpr int16_t PET_X = 300;
+constexpr int16_t PET_Y = 100;
+constexpr int16_t PET_W = 172;
+constexpr int16_t PET_H = 150;
