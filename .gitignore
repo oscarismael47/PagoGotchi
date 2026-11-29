@@ -13,3 +13,6 @@ wheels/
 .env
 arduino_code/tamacodi_first_test/arduino_secrets.h
 arduino_code/**/arduino_secrets.h
+
+# Instrucciones locales
+CLAUDE.md
