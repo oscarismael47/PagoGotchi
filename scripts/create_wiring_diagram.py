@@ -1,0 +1,254 @@
+"""Genera hardware/diagrama_conexiones.png (requiere Pillow).
+
+Los pines deben coincidir con
+arduino_code/tamacodi_heltec_perifericos_test (pins.h y tft_setup.h).
+"""
+
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+WIDTH, HEIGHT = 2600, 1920
+SCALE = 2  # se dibuja al doble y se reduce para suavizar bordes
+OUTPUT = Path(__file__).resolve().parents[1] / "hardware" / "diagrama_conexiones.png"
+
+BOARD_LEFT, BOARD_RIGHT = 1100, 1500
+
+RED = "#d32f2f"
+BLACK = "#111111"
+ORANGE = "#ef6c00"
+BROWN = "#795548"
+PINK = "#c2185b"
+BLUE = "#1565c0"
+GREEN = "#2e7d32"
+PURPLE = "#6a1b9a"
+CYAN = "#00838f"
+OLIVE = "#827717"
+KEY_COLORS = {
+    1: "#5d4037", 2: "#e53935", 3: "#fb8c00", 4: "#c0a000",
+    5: "#43a047", 6: "#1e88e5", 7: "#8e24aa",
+}
+
+# Pin del header -> nombre impreso. El pin 1 es el mas cercano al USB.
+J3 = ["GND", "3V3", "3V3", "37", "46", "45", "42", "41", "40", "39", "38",
+      "1", "2", "3", "4", "5", "6", "7"]
+J2 = ["GND", "5V", "Ve", "Ve", "44", "43", "RST", "0", "36", "35", "34",
+      "33", "47", "48", "26", "21", "20", "19"]
+
+image = Image.new("RGB", (WIDTH * SCALE, HEIGHT * SCALE), "white")
+draw = ImageDraw.Draw(image)
+
+
+def font(size, bold=False):
+    name = "arialbd.ttf" if bold else "arial.ttf"
+    try:
+        return ImageFont.truetype(f"C:/Windows/Fonts/{name}", size * SCALE)
+    except OSError:
+        return ImageFont.load_default(size * SCALE)
+
+
+def s(*values):
+    return [v * SCALE for v in values]
+
+
+def text(x, y, value, size=22, color=BLACK, bold=False, anchor="lm"):
+    draw.text(s(x, y), value, font=font(size, bold), fill=color, anchor=anchor)
+
+
+def box(x1, y1, x2, y2, fill, outline=None, radius=16, width=3):
+    draw.rounded_rectangle(s(x1, y1, x2, y2), radius=radius * SCALE, fill=fill,
+                           outline=outline, width=width * SCALE)
+
+
+def dot(x, y, radius, fill, outline=None):
+    draw.ellipse(s(x - radius, y - radius, x + radius, y + radius), fill=fill,
+                 outline=outline, width=2 * SCALE)
+
+
+def wire(color, *points):
+    flat = [c * SCALE for point in points for c in point]
+    # El borde blanco permite distinguir los cruces de las uniones.
+    draw.line(flat, fill="white", width=13 * SCALE, joint="curve")
+    draw.line(flat, fill=color, width=6 * SCALE, joint="curve")
+    for x, y in (points[0], points[-1]):
+        dot(x, y, 6, color)
+
+
+def pin_y(number):
+    return 1380 - (number - 1) * 62
+
+
+# ------------------------------------------------------------------ Titulo
+text(WIDTH / 2, 50, "TamaCoDi: diagrama de conexiones", 48, bold=True,
+     anchor="mm")
+text(WIDTH / 2, 105,
+     "Heltec WiFi LoRa 32 V4 + TFT ILI9488 + microSD + teclado matricial",
+     28, "#444444", anchor="mm")
+
+# ------------------------------------------------------------------- Placa
+box(BOARD_LEFT, 270, BOARD_RIGHT, 1470, "#263238", radius=26)
+text(1300, 298, "ANT LoRa", 20, "#ffd54f", True, "mm")
+dot(1300, 335, 17, "#ffd54f")
+box(1235, 480, 1365, 1010, "#000000", "#607d8b")
+for offset, line in enumerate(["OLED", "", "Heltec", "WiFi LoRa", "32 V4"]):
+    text(1300, 660 + offset * 40, line, 23, "#90caf9", True, "mm")
+box(1240, 1405, 1360, 1495, "#b0bec5", "#455a64")
+text(1300, 1450, "USB-C", 22, bold=True, anchor="mm")
+text(1150, 1440, "PRG", 20, "white", True, "mm")
+text(1450, 1440, "RST", 20, "white", True, "mm")
+text(1140, 245, "J3", 30, bold=True, anchor="mm")
+text(1460, 245, "J2", 30, bold=True, anchor="mm")
+
+used_j3 = {1: BLACK, 2: RED, 3: ORANGE, 7: GREEN, 8: BLUE, 9: PURPLE,
+           10: PINK, 11: BROWN, 14: KEY_COLORS[4], 15: KEY_COLORS[5], 17: CYAN}
+used_j2 = {1: BLACK, 3: RED, 5: KEY_COLORS[1], 6: KEY_COLORS[2], 10: OLIVE,
+           11: KEY_COLORS[3], 13: KEY_COLORS[6], 14: KEY_COLORS[7]}
+
+for side, names, used in (("J3", J3, used_j3), ("J2", J2, used_j2)):
+    left = side == "J3"
+    x = BOARD_LEFT if left else BOARD_RIGHT
+    for number, name in enumerate(names, start=1):
+        y = pin_y(number)
+        label = f"GPIO {name}" if name.isdigit() else name
+        active = number in used
+        text(x + (30 if left else -30), y, label, 23 if active else 19,
+             "white" if active else "#78909c", active,
+             "lm" if left else "rm")
+
+# --------------------------------------------------------------------- TFT
+box(80, 505, 560, 1180, "#c62828", "#7f0000")
+text(100, 540, "TFT ILI9488 3.5\"", 30, "white", True)
+text(100, 575, "SPI 480 x 320", 22, "white")
+box(105, 830, 380, 1060, "#111111", "#ffcdd2")
+text(242, 945, "pantalla", 24, "#eeeeee", anchor="mm")
+
+tft_rows = [
+    ("VCC", "3V3  J3-2", 13), ("GND", "GND  J3-1", 12),
+    ("CS", "GPIO 38", 11), ("RESET", "GPIO 39", 10), ("DC/RS", "GPIO 40", 9),
+    ("SDI (MOSI)", "GPIO 41", 8), ("SCK", "GPIO 42", 7),
+    ("LED", "3V3  J3-3", 6),
+]
+for name, target, row in tft_rows:
+    y = pin_y(row)
+    text(535, y - 11, name, 22, "white", True, "rm")
+    text(535, y + 14, target, 17, "#ffcdd2", anchor="rm")
+text(100, 1115, "Sin conectar: SDO (MISO),", 20, "white")
+text(100, 1145, "pines T_* y pines SD_*", 20, "white")
+
+wire(BROWN, (560, pin_y(11)), (BOARD_LEFT, pin_y(11)))
+wire(PINK, (560, pin_y(10)), (BOARD_LEFT, pin_y(10)))
+wire(PURPLE, (560, pin_y(9)), (BOARD_LEFT, pin_y(9)))
+wire(BLUE, (560, pin_y(8)), (BOARD_LEFT, pin_y(8)))
+wire(GREEN, (560, pin_y(7)), (BOARD_LEFT, pin_y(7)))
+wire(ORANGE, (560, pin_y(6)), (660, pin_y(6)), (660, pin_y(3)),
+     (BOARD_LEFT, pin_y(3)))
+wire(BLACK, (560, pin_y(12)), (700, pin_y(12)), (700, pin_y(1)),
+     (BOARD_LEFT, pin_y(1)))
+wire(RED, (560, pin_y(13)), (750, pin_y(13)), (750, pin_y(2)),
+     (BOARD_LEFT, pin_y(2)))
+
+# ----------------------------------------------------------------- microSD
+SD_TOP = 1660
+box(1100, SD_TOP, 1530, 1850, "#1565c0", "#0d47a1")
+text(1315, 1775, "Lector microSD", 30, "white", True, "mm")
+text(1315, 1815, "alimentacion: solo 3.3 V", 21, "white", anchor="mm")
+sd_x = {"GND": 1150, "MISO": 1215, "CLK": 1280, "MOSI": 1345, "CS": 1410,
+        "3V3": 1480}
+for name, x in sd_x.items():
+    text(x, SD_TOP + 35, name, 20, "white", True, "mm")
+
+wire(BLACK, (sd_x["GND"], SD_TOP), (sd_x["GND"], 1520), (1560, 1520),
+     (1560, pin_y(1)), (BOARD_RIGHT, pin_y(1)))
+wire(CYAN, (sd_x["MISO"], SD_TOP), (sd_x["MISO"], 1625), (810, 1625),
+     (810, pin_y(17)), (BOARD_LEFT, pin_y(17)))
+wire(GREEN, (sd_x["CLK"], SD_TOP), (sd_x["CLK"], 1590), (860, 1590),
+     (860, pin_y(7)))
+wire(BLUE, (sd_x["MOSI"], SD_TOP), (sd_x["MOSI"], 1555), (910, 1555),
+     (910, pin_y(8)))
+wire(OLIVE, (sd_x["CS"], SD_TOP), (sd_x["CS"], 1565), (1650, 1565),
+     (1650, pin_y(10)), (BOARD_RIGHT, pin_y(10)))
+wire(RED, (sd_x["3V3"], SD_TOP), (sd_x["3V3"], 1610), (1605, 1610),
+     (1605, pin_y(3)), (BOARD_RIGHT, pin_y(3)))
+# Uniones: TFT y microSD comparten MOSI y SCK.
+dot(910, pin_y(8), 13, BLUE, "white")
+dot(860, pin_y(7), 13, GREEN, "white")
+
+# ----------------------------------------------------------------- Teclado
+KEY_LEFT = 1990
+box(KEY_LEFT, 440, 2520, 1090, "#212121", "#000000")
+text(2300, 480, "Teclado matricial 4x4", 30, "white", True, "mm")
+for row, keys in enumerate(["123A", "456B", "789C", "*0#D"]):
+    for col, key in enumerate(keys):
+        x = 2130 + col * 92
+        y = 540 + row * 105
+        unused = col == 3
+        box(x, y, x + 75, y + 82,
+            "#616161" if unused else "#1976d2", "#eeeeee", radius=10)
+        text(x + 37, y + 41, key, 34, "#9e9e9e" if unused else "white", True,
+             "mm")
+text(2300, 990, "Columna A-D: sin usar", 21, "#bdbdbd", anchor="mm")
+text(2300, 1040, "Numeros 1-8: hilos de la cinta", 21, "#bdbdbd",
+     anchor="mm")
+
+
+def key_y(wire_number):
+    return pin_y(15) + 31 + (8 - wire_number) * 62
+
+
+for number in range(1, 9):
+    y = key_y(number)
+    text(KEY_LEFT + 22, y, str(number), 26, "white", True, "lm")
+    detail = {1: "F1", 2: "F2", 3: "F3", 4: "F4", 5: "C1", 6: "C2", 7: "C3",
+              8: "n/c"}[number]
+    text(KEY_LEFT + 55, y, detail, 19, "#bdbdbd")
+
+
+def keypad_to_j2(number, header_pin, channel):
+    y = key_y(number)
+    wire(KEY_COLORS[number], (KEY_LEFT, y), (channel, y),
+         (channel, pin_y(header_pin)), (BOARD_RIGHT, pin_y(header_pin)))
+
+
+keypad_to_j2(7, 14, 1780)
+keypad_to_j2(6, 13, 1780)
+keypad_to_j2(3, 11, 1740)
+keypad_to_j2(2, 6, 1710)
+keypad_to_j2(1, 5, 1790)
+# Los hilos 4 y 5 llegan a J3 pasando por encima de la placa.
+wire(KEY_COLORS[5], (KEY_LEFT, key_y(5)), (1900, key_y(5)), (1900, 165),
+     (990, 165), (990, pin_y(15)), (BOARD_LEFT, pin_y(15)))
+wire(KEY_COLORS[4], (KEY_LEFT, key_y(4)), (1840, key_y(4)), (1840, 205),
+     (1040, 205), (1040, pin_y(14)), (BOARD_LEFT, pin_y(14)))
+
+# ------------------------------------------------------------------- Notas
+box(60, 1500, 740, 1870, "#fff8e1", "#ffb300")
+text(85, 1540, "Antes de encender", 30, bold=True)
+notes = [
+    "Conecta y revisa todo con la placa apagada.",
+    "Antena LoRa puesta antes de transmitir.",
+    "microSD a 3.3 V, nunca a 5 V. Tarjeta FAT32.",
+    "GPIO 41 y 42 llevan dos cables cada uno",
+    "(TFT y microSD); el punto grande es union.",
+    "Un cruce sin punto grande no es conexion.",
+    "No conectes un modulo GNSS.",
+]
+for index, line in enumerate(notes):
+    text(85, 1595 + index * 39, line, 23)
+
+box(1750, 1500, 2540, 1870, "#eceff1", "#78909c")
+text(1775, 1540, "Pines de la Heltec", 30, bold=True)
+budget = [
+    "J3: lado del boton PRG.  J2: lado del boton RST.",
+    "El pin 1 de cada header es el mas cercano al USB.",
+    "LoRa (interno): GPIO 8 a 14",
+    "Amplificador de radio: GPIO 2, 5, 7, 46",
+    "OLED y Vext: GPIO 17, 18, 21, 36 (36 activa Ve)",
+    "Libres: GPIO 33; 15 y 16 (sin pines soldados)",
+    "GPIO 35 (CS de microSD) tambien mueve el LED.",
+]
+for index, line in enumerate(budget):
+    text(1775, 1595 + index * 39, line, 23)
+
+OUTPUT.parent.mkdir(exist_ok=True)
+image.resize((WIDTH, HEIGHT), Image.LANCZOS).save(OUTPUT)
+print(f"Diagrama guardado en {OUTPUT}")
