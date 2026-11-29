@@ -2,8 +2,9 @@
 
 ## Estado actual del desarrollo
 
-En desarrollo- Actualmente, todavía no se ha recibido la placa Heltec ESP32 LoRa 32 V4.
-Mientras tanto, se está utilizando una placa ESP32-WROOM-32 para avanzar con el desarrollo de la interfaz gráfica y las funcionalidades básicas del dispositivo.
+En desarrollo. Ya se recibieron dos placas Heltec ESP32 LoRa 32 V4 para iniciar
+la tercera prueba. La placa ESP32-WROOM-32 sigue disponible para avanzar con la
+interfaz gráfica y las funcionalidades básicas del dispositivo.
 
 Esta etapa permitirá desarrollar y probar componentes del sistema sin depender todavía de la conectividad LoRa.
 
@@ -43,7 +44,7 @@ Poder navegar el simulador web, confirmar que cada comando cambia la vista de la
 
 **Nota de arquitectura:** El navegador se conecta directamente al puerto serial desde un loopback local. La ESP32 solicita el QR por HTTPS a través de Wi‑Fi. Consulta [web_site/README.md](./web_site/README.md) para ejecutar el simulador y ver el protocolo.
 
-### Tercer Prueba. Comunicacion entre dos Heltec ESP32 LoRa 32 V4
+### Tercera prueba. Comunicación entre dos Heltec ESP32 LoRa 32 V4
 
 **Objetivo:** Implementar y validar un enlace de comunicación inalámbrica LoRa entre dos placas Heltec ESP32 LoRa 32 V4, permitiendo el intercambio bidireccional de información sin necesidad de una conexión directa a internet. Esta prueba busca establecer las bases para la comunicación entre el dispositivo TamaCoDi y un servidor o gateway central encargado de procesar las solicitudes de generación de códigos QR CoDi.
 
@@ -70,3 +71,7 @@ Como resultado de esta prueba, se deberá contar con una base de comunicación q
 Para esta prueba se utilizarán dos placas Heltec ESP32 LoRa 32 V4, ambas equipadas con el transceptor LoRa SX1262. Una placa representará el dispositivo TamaCoDi y la otra el gateway central.
 
 La comunicación se realizará directamente mediante LoRa, sin utilizar Wi-Fi, MQTT o internet durante esta etapa. Se buscará establecer un protocolo de comunicación propio que posteriormente pueda ampliarse para incorporar identificadores de dispositivos, tipos de solicitudes, identificadores de transacción, confirmaciones de recepción y respuestas del servidor.
+
+El sketch inicial de intercambio de mensajes y ACK, junto con las instrucciones
+de carga y prueba, está en
+[`arduino_code/tamacodi_lora_test`](./arduino_code/tamacodi_lora_test/README.md).
