@@ -237,9 +237,9 @@ String titleFor(const AppState& state) {
 void drawSignal() {
   const LinkStatus link = netState();
   const bool online =
-      link == LinkStatus::ONLINE || link == LinkStatus::NO_INTERNET;
+      link == LinkStatus::ONLINE || link == LinkStatus::NO_ACCOUNT;
   const uint16_t color = link == LinkStatus::ONLINE        ? C_MINT
-                         : link == LinkStatus::NO_INTERNET ? C_GOLD
+                         : link == LinkStatus::NO_ACCOUNT  ? C_GOLD
                          : link == LinkStatus::SEARCHING   ? C_GOLD
                                                            : C_CORAL;
   const int16_t rssi = netRssi();
@@ -258,8 +258,8 @@ const char* linkText() {
   switch (netState()) {
     case LinkStatus::ONLINE:
       return "Conectado";
-    case LinkStatus::NO_INTERNET:
-      return "Sin internet";
+    case LinkStatus::NO_ACCOUNT:
+      return "Sin cuenta";
     case LinkStatus::SEARCHING:
       return "Buscando";
     case LinkStatus::NO_KEY:
@@ -282,7 +282,11 @@ void renderHeader(const AppState& state) {
     text(titleFor(state), 12, 17, F_TITLE, C_TEXT);
   }
 
-  if (state.settings.demo) chip(300, 17, 54, "DEMO", C_CORAL, C_DARK);
+  if (state.settings.demo) {
+    chip(300, 17, 54, "DEMO", C_CORAL, C_DARK);
+  } else if (netSimulated()) {
+    chip(300, 17, 54, "SIMUL", C_GOLD, C_DARK);
+  }
   chip(362, 17, 48, "Nv " + String(petLevel(state.summary.xp)), C_VIOLET,
        C_DARK);
 
@@ -640,8 +644,11 @@ void renderEntryScreen(const AppState& state) {
                : "Vigencia: " + String(state.settings.validMinutes) + " min",
            MID_X, 252, C_MUTED, MC_DATUM);
       tiny(state.settings.demo ? "MODO DEMO: no es un cobro real"
-                               : "Cobro real por gateway LoRa",
-           MID_X, 272, state.settings.demo ? C_CORAL : C_MUTED, MC_DATUM);
+           : netSimulated()    ? "SERVIDOR SIMULADO: no es real"
+                               : "Cobro real por LoRa",
+           MID_X, 272,
+           state.settings.demo || netSimulated() ? C_CORAL : C_MUTED,
+           MC_DATUM);
       renderAmountEntry(state);
       break;
     case Screen::PHONE_AMOUNT:

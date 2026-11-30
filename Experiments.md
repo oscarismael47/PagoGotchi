@@ -300,6 +300,33 @@ IFT-008-2015 para 902–928 MHz pide salto de frecuencia o un ancho mínimo de
 Pendiente: conectar las placas con el servidor, la clave por equipo, el registro
 real en Pey y los webhooks.
 
+**Continuación: servidor y protocolo 3**
+
+En [`servidor_tamakodi`](servidor_tamakodi/README.md), sin nodos router:
+
+- Protocolo con una clave por equipo y contenido cifrado entre TamaKodi y el
+  servidor; ya incluye los campos para agregar routers.
+- Servidor con alta de equipos y gateways, registro de cuentas, cobros,
+  conciliación por equipo, consulta de pagos, avisos con confirmación y
+  recepción de webhooks.
+- Probado en la computadora con Pey simulado y un equipo virtual, incluso
+  perdiendo el 20 % de las tramas.
+
+**Resultado en las placas (30/11/2026):** se cargó el firmware nuevo en TamaKodi
+y en el gateway, con el servidor simulado en una computadora de la misma red. El
+cifrado de la placa coincidió con el del servidor y la prueba del enlace
+completó 27 de 27 pasos en tres corridas (consultas de cerca de 1 s, QR en 5 s,
+conciliación en 11 s, aviso confirmado), con dos reintentos recuperados. El
+enlace siguió funcionando tras reiniciar el servidor y ambas placas.
+
+**Cobro real a través del servidor (30/11/2026):** con el servidor usando Pey
+real se creó desde TamaKodi un QR de $0.01 y se pagó. El servidor detectó el pago
+unos 3 s después y TamaKodi confirmó el aviso en el segundo envío.
+
+Pendiente: probar contra Pey real el cobro por teléfono, el enlace, la
+conciliación y el registro de cuenta; registrar la cuenta desde el equipo y
+publicar el servidor con HTTPS.
+
 ### Undécima prueba. Audio con el amplificador MAX98357A
 
 **Objetivo:** Dar sonido a TamaKodi con el amplificador I2S MAX98357A y una bocina, sin perder la pantalla, la microSD, el teclado ni la radio LoRa.

@@ -1,262 +1,207 @@
-// Gateway de TamaKodi: recibe solicitudes por LoRa, consulta a Pey por Wi-Fi y
-// devuelve la respuesta por LoRa. Heltec WiFi LoRa 32 V4.
+// Gateway de TamaKodi: puente entre LoRa y el servidor. Copia las tramas sin
+// leerlas: no tiene las claves de los equipos ni el token de Pey.
+// Heltec WiFi LoRa 32 V4.
+#include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <mbedtls/base64.h>
+
 #include "HT_SSD1306Wire.h"
 #include "lora_link.h"
-#include "pey.h"
 
-constexpr uint32_t MAX_AMOUNT_CENTS = 99999999;
-constexpr uint32_t CREATE_GAP_MS = 3000;  // limita las llamadas a Pey
-constexpr uint32_t QUERY_GAP_MS = 1500;
-constexpr size_t HISTORY = 64;
+#if __has_include("arduino_secrets.h")
+#include "arduino_secrets.h"
+#endif
+#if __has_include("server_secrets.h")
+#include "server_secrets.h"
+#endif
+#ifndef WIFI_SSID
+#define WIFI_SSID ""
+#endif
+#ifndef WIFI_PASSWORD
+#define WIFI_PASSWORD ""
+#endif
+#ifndef TAMA_SERVER_URL
+#define TAMA_SERVER_URL ""
+#endif
+#ifndef TAMA_GATEWAY_TOKEN
+#define TAMA_GATEWAY_TOKEN ""
+#endif
 
-enum class JobState : uint8_t { NONE, RUNNING, READY, FAILED };
+// Certificados raiz incluidos en el core de ESP32, para servidores HTTPS.
+extern const uint8_t caBundleStart[] asm("_binary_x509_crt_bundle_start");
+extern const uint8_t caBundleEnd[] asm("_binary_x509_crt_bundle_end");
 
-// Una respuesta guardada para cobros nuevos y otra para consultas. Asi un
-// reintento se contesta sin volver a llamar a Pey (ni crear otro cobro).
-struct Slot {
-  uint32_t id;
-  Op op;
-  JobState state;
-  Fail failure;
-  int httpStatus;
-  uint8_t blob[RESULT_MAX];
-  size_t length;
+constexpr uint8_t BATCH = 4;           // tramas por subida
+constexpr uint8_t WAIT_SECONDS = 20;   // espera de la bajada
+constexpr uint16_t UPLOAD_TIMEOUT_MS = 8000;
+constexpr uint16_t DOWNLOAD_TIMEOUT_MS = (WAIT_SECONDS + 8) * 1000;
+constexpr uint32_t RETRY_MS = 2000;
+constexpr size_t BASE64_SIZE = (FRAME_MAX + 2) / 3 * 4 + 1;
+
+// Una conexion por tarea, que se reutiliza entre peticiones.
+struct Channel {
+  WiFiClient plain;
+  WiFiClientSecure secure;
+  HTTPClient http;
 };
-Slot creationSlot = {};
-Slot querySlot = {};
-Slot* running = nullptr;
 
 SSD1306Wire oled(0x3c, 500000, SDA_OLED, SCL_OLED, GEOMETRY_128_64, RST_OLED);
+QueueHandle_t uplinks = nullptr;
 
-uint32_t bootId = 0;
-uint32_t seenIds[HISTORY] = {};
-size_t seenNext = 0;
-uint32_t lastCreate = 0;
-uint32_t lastQuery = 0;
-uint32_t requestCount = 0;
+volatile uint32_t uplinkCount = 0;
+volatile uint32_t downlinkCount = 0;
+volatile int serverCode = 0;  // ultimo estado HTTP; 200 = bien
+volatile uint32_t serverOkAt = 0;
 int16_t lastRssi = 0;
 int8_t lastSnr = 0;
 bool heard = false;
 uint32_t lastDraw = 0;
-String lastEvent = "Sin solicitudes";
 
-const char* opName(Op op) {
-  switch (op) {
-    case Op::CREATE_QR:
-      return "QR";
-    case Op::CREATE_PUSH:
-      return "Telefono";
-    case Op::CREATE_LINK:
-      return "Enlace";
-    case Op::SYNC:
-      return "Conciliar";
-    default:
-      return "Consulta";
-  }
+bool configured() {
+  return strlen(WIFI_SSID) && strlen(TAMA_SERVER_URL) &&
+         strlen(TAMA_GATEWAY_TOKEN);
 }
 
-// ----------------------------------------------------------------- Envios
+bool wifiOnline() { return WiFi.status() == WL_CONNECTED; }
 
-LinkMessage makeMessage(Msg type, uint32_t id) {
-  LinkMessage message = {};
-  message.type = type;
-  message.id = id;
-  return message;
+bool serverOnline() {
+  return serverOkAt && millis() - serverOkAt < DOWNLOAD_TIMEOUT_MS + 5000;
 }
 
-void sendFail(uint32_t id, Fail failure, int httpStatus = 0) {
-  LinkMessage message = makeMessage(Msg::FAIL, id);
-  message.data[0] = static_cast<uint8_t>(failure);
-  message.data[1] = httpStatus & 0xFF;
-  message.data[2] = (httpStatus >> 8) & 0xFF;
-  put32(message.data + 3, bootId);
-  message.length = 7;
-  linkSend(message);
-  Serial.printf("LORA: error %u enviado, id=%08lX\n",
-                static_cast<unsigned>(failure),
-                static_cast<unsigned long>(id));
+// ----------------------------------------------------------------- Servidor
+
+// GET si body esta vacio; POST en caso contrario. Devuelve el estado HTTP.
+int exchange(Channel& channel, const String& path, const String& body,
+             uint16_t timeout, String& response) {
+  const String url = String(TAMA_SERVER_URL) + path;
+  HTTPClient& http = channel.http;
+  http.setReuse(true);
+  http.setTimeout(timeout);
+  const bool begun = url.startsWith("https://")
+                         ? http.begin(channel.secure, url)
+                         : http.begin(channel.plain, url);
+  if (!begun) return -1;
+  http.addHeader("Authorization", String("Bearer ") + TAMA_GATEWAY_TOKEN);
+  if (body.length()) http.addHeader("Content-Type", "application/json");
+  const int code = body.length() ? http.POST(body) : http.GET();
+  if (code == 200) response = http.getString();
+  http.end();
+  return code;
 }
 
-void sendPart(const Slot& slot, uint8_t seq) {
-  const size_t offset = seq * RESULT_CHUNK;
-  if (offset >= slot.length) return;
-  LinkMessage message = makeMessage(Msg::PART, slot.id);
-  message.seq = seq;
-  message.total = (slot.length + RESULT_CHUNK - 1) / RESULT_CHUNK;
-  message.length = min(RESULT_CHUNK, slot.length - offset);
-  memcpy(message.data, slot.blob + offset, message.length);
-  linkSend(message);
-  Serial.printf("LORA: parte %u/%u enviada\n", seq + 1, message.total);
-}
-
-void sendPong(uint32_t id) {
-  LinkMessage message = makeMessage(Msg::PONG, id);
-  put32(message.data, bootId);
-  put32(message.data + 4, currentEpoch());
-  message.data[8] = (wifiOnline() ? STATUS_WIFI : 0) |
-                    (tokenConfigured() ? STATUS_TOKEN : 0);
-  message.length = 9;
-  linkSend(message);
-}
-
-// ------------------------------------------------------------- Solicitudes
-
-void complete(Slot& slot, const char* text) {
-  put32(slot.blob, currentEpoch());
-  const size_t length = strnlen(text, RESULT_MAX - 4);
-  memcpy(slot.blob + 4, text, length);
-  slot.length = length + 4;
-  slot.state = JobState::READY;
-  sendPart(slot, 0);
-}
-
-void failSlot(Slot& slot, Fail failure, int httpStatus = 0) {
-  slot.state = JobState::FAILED;
-  slot.failure = failure;
-  slot.httpStatus = httpStatus;
-  lastEvent = String(opName(slot.op)) + ": error " +
-              String(httpStatus ? httpStatus : static_cast<int>(failure));
-  sendFail(slot.id, failure, httpStatus);
-}
-
-// Reintento de una solicitud ya recibida.
-void repeatAnswer(const Slot& slot) {
-  if (slot.state == JobState::RUNNING) {
-    linkSend(makeMessage(Msg::WORKING, slot.id));
-  } else if (slot.state == JobState::READY) {
-    sendPart(slot, 0);
-  } else {
-    sendFail(slot.id, slot.failure, slot.httpStatus);
-  }
-}
-
-void handleRequest(const LinkMessage& message) {
-  PayParams params;
-  if (!unpackParams(message, params)) {
-    sendFail(message.id, Fail::BAD_REQUEST);
-    return;
-  }
-  if (params.bootId != bootId) {
-    // Peticion de antes de un reinicio (o repetida por un tercero).
-    sendFail(message.id, Fail::STALE);
-    return;
-  }
-  for (Slot* slot : {&creationSlot, &querySlot}) {
-    if (slot->state != JobState::NONE && slot->id == message.id) {
-      repeatAnswer(*slot);
-      return;
+// Transmite por LoRa las tramas que entrega el servidor.
+void transmit(const String& response) {
+  JsonDocument document;
+  if (deserializeJson(document, response)) return;
+  for (JsonVariant item : document["tramas"].as<JsonArray>()) {
+    const char* text = item | "";
+    LinkFrame frame = {};
+    size_t length = 0;
+    if (mbedtls_base64_decode(frame.data, sizeof(frame.data), &length,
+                              reinterpret_cast<const uint8_t*>(text),
+                              strlen(text)) ||
+        !isFrame(frame.data, length) ||
+        frame.data[FRAME_DIRECTION] != FRAME_DOWN) {
+      continue;
     }
-  }
-  for (uint32_t seen : seenIds) {
-    if (seen == message.id) return;
-  }
-  if (running) {
-    sendFail(message.id, Fail::BUSY);
-    return;
-  }
-
-  const bool creating = isCreation(params.op);
-  const bool test = params.flags & REQUEST_TEST;
-  uint32_t& last = creating ? lastCreate : lastQuery;
-  if (!test && last &&
-      millis() - last < (creating ? CREATE_GAP_MS : QUERY_GAP_MS)) {
-    sendFail(message.id, Fail::BUSY);
-    return;
-  }
-
-  seenIds[seenNext] = message.id;
-  seenNext = (seenNext + 1) % HISTORY;
-  Slot& slot = creating ? creationSlot : querySlot;
-  slot.id = message.id;
-  slot.op = params.op;
-  slot.length = 0;
-  ++requestCount;
-  Serial.printf("LORA: %s id=%08lX, centavos=%lu%s\n", opName(params.op),
-                static_cast<unsigned long>(message.id),
-                static_cast<unsigned long>(params.cents),
-                test ? " (prueba)" : "");
-
-  if (params.cents > MAX_AMOUNT_CENTS) {
-    failSlot(slot, Fail::BAD_REQUEST);
-  } else if (!test && !wifiOnline()) {
-    failSlot(slot, Fail::NO_WIFI);
-  } else if (!test && !tokenConfigured()) {
-    failSlot(slot, Fail::NO_TOKEN);
-  } else if (!peyStart(params)) {
-    failSlot(slot, Fail::BUSY);
-  } else {
-    last = millis();
-    slot.state = JobState::RUNNING;
-    running = &slot;
-    lastEvent = String(opName(params.op)) + (test ? " (prueba)" : "...");
-    // Las respuestas de prueba son inmediatas.
-    if (!test) linkSend(makeMessage(Msg::WORKING, slot.id));
+    frame.length = length;
+    // Con la cola llena se espera: la radio tarda en cada trama.
+    for (int i = 0; i < 30 && !linkSend(frame); ++i) {
+      vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    downlinkCount = downlinkCount + 1;
+    Serial.printf("LORA: bajada de %u bytes\n", frame.length);
   }
 }
 
-void handleMessage(const LinkMessage& message) {
-  // Solo se atienden los mensajes que envia TamaKodi.
-  if (message.type != Msg::PING && message.type != Msg::REQUEST &&
-      message.type != Msg::GET_PART) {
-    return;
+void noteServer(int code) {
+  if (code != serverCode) {
+    Serial.printf("SERVIDOR: estado %d\n", code);
   }
-  heard = true;
-  lastRssi = message.rssi;
-  lastSnr = message.snr;
-  if (message.type == Msg::PING) {
-    sendPong(message.id);
-  } else if (message.type == Msg::REQUEST) {
-    handleRequest(message);
-  } else {
-    for (Slot* slot : {&creationSlot, &querySlot}) {
-      if (slot->state == JobState::READY && slot->id == message.id) {
-        sendPart(*slot, message.seq);
-      }
+  serverCode = code;
+  if (code == 200) serverOkAt = millis();
+}
+
+void uploadTask(void*) {
+  static Channel channel;
+  channel.secure.setCACertBundle(caBundleStart, caBundleEnd - caBundleStart);
+  static LinkFrame frame;
+  for (;;) {
+    if (xQueueReceive(uplinks, &frame, portMAX_DELAY) != pdTRUE) continue;
+    JsonDocument document;
+    JsonArray list = document["tramas"].to<JsonArray>();
+    uint8_t count = 0;
+    do {
+      char encoded[BASE64_SIZE];
+      size_t length = 0;
+      mbedtls_base64_encode(reinterpret_cast<uint8_t*>(encoded),
+                            sizeof(encoded), &length, frame.data, frame.length);
+      encoded[length] = '\0';
+      JsonObject item = list.add<JsonObject>();
+      item["datos"] = encoded;
+      item["rssi"] = frame.rssi;
+    } while (++count < BATCH && xQueueReceive(uplinks, &frame, 0) == pdTRUE);
+
+    if (!wifiOnline()) continue;  // el equipo reintentara
+    String body;
+    serializeJson(document, body);
+    String response;
+    int code = exchange(channel, "/gw/subida", body, UPLOAD_TIMEOUT_MS,
+                        response);
+    // La conexion reutilizada pudo cerrarse; repetir no duplica nada.
+    if (code < 0) {
+      code = exchange(channel, "/gw/subida", body, UPLOAD_TIMEOUT_MS, response);
+    }
+    noteServer(code);
+    if (code == 200) transmit(response);
+  }
+}
+
+void downloadTask(void*) {
+  static Channel channel;
+  channel.secure.setCACertBundle(caBundleStart, caBundleEnd - caBundleStart);
+  const String path = "/gw/bajada?espera=" + String(WAIT_SECONDS);
+  for (;;) {
+    if (!wifiOnline()) {
+      vTaskDelay(pdMS_TO_TICKS(RETRY_MS));
+      continue;
+    }
+    String response;
+    const int code =
+        exchange(channel, path, "", DOWNLOAD_TIMEOUT_MS, response);
+    noteServer(code);
+    if (code == 200) {
+      transmit(response);
+    } else {
+      vTaskDelay(pdMS_TO_TICKS(RETRY_MS));
     }
   }
 }
 
-void updatePey() {
-  bool ok = false;
-  Fail failure = Fail::CONNECTION;
-  int httpStatus = 0;
-  const char* text = "";
-  if (!peyPoll(ok, failure, httpStatus, text) || !running) return;
-  Slot& slot = *running;
-  running = nullptr;
-  if (ok) {
-    lastEvent = String(opName(slot.op)) + " listo";
-    complete(slot, text);
-  } else {
-    failSlot(slot, failure, httpStatus);
-  }
-}
+// ------------------------------------------------------------------- Estado
 
-// ------------------------------------------------------------------- OLED
-
-const char* radioText() {
-  switch (linkRadioState()) {
-    case RadioState::READY:
-      return "Radio lista";
-    case RadioState::NO_KEY:
-      return "Falta TAMA_LINK_KEY";
-    default:
-      return "Radio iniciando (licencia?)";
-  }
+String serverText() {
+  if (!configured()) return "Falta configurar";
+  if (serverCode == 401) return "Servidor: token no valido";
+  return serverOnline() ? "Servidor: conectado" : "Servidor: sin respuesta";
 }
 
 void drawOled() {
   oled.clear();
-  oled.drawString(0, 0, "TamaKodi GATEWAY");
+  oled.drawString(0, 0, "TamaKodi GATEWAY v3");
   oled.drawHorizontalLine(0, 12, oled.width());
-  oled.drawString(0, 13, wifiOnline() ? "WiFi " + wifiIp()
+  oled.drawString(0, 13, wifiOnline() ? "WiFi " + WiFi.localIP().toString()
                                       : String("WiFi: conectando..."));
-  oled.drawString(0, 25, radioText());
-  oled.drawString(0, 37, lastEvent);
+  oled.drawString(0, 25, serverText());
+  oled.drawString(0, 37, linkRadioState() == RadioState::READY
+                             ? "Radio lista"
+                             : "Radio iniciando (licencia?)");
   String signal = "Sin senal de TamaKodi";
   if (heard) {
-    signal = "RSSI " + String(lastRssi) + "  SNR " + String(lastSnr) + "  #" +
-             String(requestCount);
+    signal = "RSSI " + String(lastRssi) + "  ^" + String(uplinkCount) + " v" +
+             String(downlinkCount);
   }
   oled.drawString(0, 49, signal);
   oled.display();
@@ -276,30 +221,48 @@ void setup() {
   oled.init();
   oled.setFont(ArialMT_Plain_10);
 
+  uplinks = xQueueCreate(8, sizeof(LinkFrame));
   linkBegin();
-  peyBegin();
-  bootId = linkRandom();
+  if (configured()) {
+    WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    // La red usa el nucleo 0; la radio queda en el 1.
+    xTaskCreatePinnedToCore(uploadTask, "subida", 10240, nullptr, 1, nullptr, 0);
+    xTaskCreatePinnedToCore(downloadTask, "bajada", 10240, nullptr, 1, nullptr,
+                            0);
+  } else {
+    Serial.println("AVISO: faltan datos en arduino_secrets.h o server_secrets.h");
+  }
   drawOled();
   Serial.println("Gateway listo. Escribe ? para ver el estado.");
 }
 
 void loop() {
-  LinkMessage message;
-  while (linkReceive(message)) handleMessage(message);
-  updatePey();
+  LinkFrame frame;
+  while (linkReceive(frame)) {
+    // Solo suben las tramas de los equipos, no las de otros gateways.
+    if (frame.data[FRAME_DIRECTION] != FRAME_UP) continue;
+    heard = true;
+    lastRssi = frame.rssi;
+    lastSnr = frame.snr;
+    uplinkCount = uplinkCount + 1;
+    Serial.printf("LORA: subida de %u bytes, rssi=%d snr=%d\n", frame.length,
+                  frame.rssi, frame.snr);
+    xQueueSend(uplinks, &frame, 0);
+  }
 
   if (millis() - lastDraw >= 500) {
     lastDraw = millis();
     drawOled();
   }
-  if (linkRadioState() != RadioState::STARTING && Serial.available() &&
-      Serial.read() == '?') {
-    Serial.printf("GATEWAY radio=%u wifi=%d token=%d hora=%lu solicitudes=%lu "
-                  "rssi=%d snr=%d\n",
-                  static_cast<unsigned>(linkRadioState()), wifiOnline(),
-                  tokenConfigured(),
-                  static_cast<unsigned long>(currentEpoch()),
-                  static_cast<unsigned long>(requestCount), lastRssi, lastSnr);
+  if (Serial.available() && Serial.read() == '?') {
+    Serial.printf(
+        "GATEWAY v3 radio=%u wifi=%d configurado=%d servidor=%d http=%d "
+        "subidas=%lu bajadas=%lu rssi=%d snr=%d\n",
+        static_cast<unsigned>(linkRadioState()), wifiOnline(), configured(),
+        serverOnline(), serverCode, static_cast<unsigned long>(uplinkCount),
+        static_cast<unsigned long>(downlinkCount), lastRssi, lastSnr);
   }
   delay(2);
 }

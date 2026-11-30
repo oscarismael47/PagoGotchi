@@ -47,6 +47,7 @@ uint8_t chatterIndex = 0;
 LinkStatus shownLink = LinkStatus::STARTING;
 bool shownSd = false;
 int32_t shownWeek = -1;
+bool testNoticeSeen = false;  // prueba del enlace
 int32_t proposedWeek = -1;  // semana cuya meta ya propuso Tama
 uint32_t petFrameMs = 0;  // diagnostico de la animacion
 uint16_t petFrames = 0;
@@ -263,6 +264,10 @@ void finishCharge(PayStatus status) {
   showResult(status, state.amount, saved, false, before);
 }
 
+uint32_t checkEvery() {
+  return state.settings.demo ? DEMO_CHECK_MS : CHECK_EVERY_MS;
+}
+
 void startWatching() {
   const Record* record = recordById(state.recordId);
   watch = {};
@@ -272,7 +277,7 @@ void startWatching() {
     if (record->type == PayType::PHONE) minutes = max<uint32_t>(minutes, 6);
     watch.seconds = minutes * 60;
   }
-  watch.nextCheck = millis() + CHECK_EVERY_MS;
+  watch.nextCheck = millis() + checkEvery();
   state.secondsLeft = watch.seconds;
 }
 
@@ -489,7 +494,7 @@ void keySettings(char key) {
     case '2':
       netPing();
       redraw();
-      say("Llamando al gateway");
+      say("Llamando al servidor");
       break;
     case '3': {
       const bool ok = storageMount();
@@ -721,7 +726,7 @@ void onFailed(const Outcome& outcome) {
     // Se sigue intentando; con limite de llamadas, mas despacio.
     const bool limited =
         outcome.error == QrError::HTTP && payHttpStatus() == 429;
-    watch.nextCheck = millis() + (limited ? CHECK_SLOW_MS : CHECK_EVERY_MS);
+    watch.nextCheck = millis() + (limited ? CHECK_SLOW_MS : checkEvery());
     if (state.confirm == Confirm::NONE) say(message, 3000);
   } else if (state.screen == Screen::RECORD) {
     fail(message);
@@ -820,6 +825,30 @@ void updateCharges() {
   }
 }
 
+// Avisos que manda el servidor sin que se le pregunte.
+void updateNotices() {
+  // Primero termina de crearse el cobro en curso.
+  if (state.screen == Screen::QR_WAIT) return;
+  ServerNotice notice;
+  if (!netNotice(notice)) return;
+  if (notice.account) {
+    netNoticeDone(true);
+    audioPlay(Sfx::SAVED);
+    say(String("Cuenta: ") + notice.status, 6000);
+    return;
+  }
+  Outcome outcome;
+  const bool confirm = chargeNotice(notice, state.settings.demo, outcome);
+  netNoticeDone(confirm);
+  if (strncmp(notice.peyId, "TEST", 4) == 0) testNoticeSeen = true;
+  Serial.printf("AVISO: pago %s, %s\n", notice.peyId,
+                confirm ? "confirmado" : "pendiente");
+  if (outcome.type != EventType::PAID) return;
+  lastKeyAt = millis();
+  if (petSleeping()) petSetSleeping(false);
+  onChecked(outcome);
+}
+
 // Vigila el pago del cobro en pantalla hasta que venza.
 void updateWatch(uint32_t now) {
   if (!watching()) return;
@@ -847,7 +876,7 @@ void updateWatch(uint32_t now) {
   const bool firstFinal = expired && !watch.finalCheck;
   if (!firstFinal && static_cast<int32_t>(now - watch.nextCheck) < 0) return;
   watch.finalCheck = expired;
-  watch.nextCheck = now + CHECK_EVERY_MS;
+  watch.nextCheck = now + checkEvery();
   if (chargeCheck(state.recordId, state.settings) != QrError::NONE &&
       expired) {
     finishCharge(PayStatus::PENDING);
@@ -1043,8 +1072,8 @@ void sendPreviews() {
   go(state.screen);
 }
 
-// Prueba de todo el protocolo con respuestas simuladas en el gateway: no llama
-// a Pey ni escribe en la microSD.
+// Prueba de todo el protocolo con respuestas ficticias del servidor: no llama a
+// Pey ni escribe en la microSD.
 struct {
   bool active;
   uint8_t step;
@@ -1055,8 +1084,11 @@ struct {
 
 const Op TEST_OPS[] = {Op::CREATE_QR,   Op::QR_STATUS,   Op::CREATE_PUSH,
                        Op::PUSH_STATUS, Op::CREATE_LINK, Op::LINK_STATUS,
-                       Op::SYNC};
-constexpr uint8_t TEST_STEPS = sizeof(TEST_OPS) / sizeof(TEST_OPS[0]);
+                       Op::SYNC,        Op::ACCOUNT_STATUS};
+constexpr uint8_t TEST_OP_COUNT = sizeof(TEST_OPS) / sizeof(TEST_OPS[0]);
+// El ultimo paso espera el aviso que manda el servidor.
+constexpr uint8_t TEST_STEPS = TEST_OP_COUNT + 1;
+constexpr uint32_t TEST_NOTICE_MS = 30000;
 
 void testStep() {
   if (selfTest.step >= TEST_STEPS) {
@@ -1065,9 +1097,13 @@ void testStep() {
     selfTest.active = false;
     return;
   }
+  if (selfTest.step == TEST_OP_COUNT) {
+    selfTest.since = millis();
+    return;
+  }
   PayParams params = {};
   params.op = TEST_OPS[selfTest.step];
-  params.flags = REQUEST_TEST;
+  params.test = true;
   params.cents = 12345;
   params.expiry = 600;
   params.numRef = 1;
@@ -1087,6 +1123,7 @@ void startSelfTest() {
     Serial.println("PRUEBA: solo desde el inicio.");
     return;
   }
+  testNoticeSeen = false;
   selfTest = {true, 0, 0, 0, 0};
   testStep();
 }
@@ -1096,6 +1133,17 @@ void updateSelfTest() {
   // Si alguien usa el equipo, la prueba se abandona.
   if (state.screen != Screen::HOME) {
     selfTest.active = false;
+    return;
+  }
+  if (selfTest.step == TEST_OP_COUNT) {
+    const uint32_t waited = millis() - selfTest.since;
+    if (!testNoticeSeen && waited < TEST_NOTICE_MS) return;
+    Serial.printf("PRUEBA %u aviso: %s en %lu ms\n", selfTest.step + 1,
+                  testNoticeSeen ? "OK" : "FALLO",
+                  static_cast<unsigned long>(waited));
+    if (testNoticeSeen) ++selfTest.passed;
+    ++selfTest.step;
+    testStep();
     return;
   }
   QrError error = QrError::NONE;
@@ -1108,7 +1156,6 @@ void updateSelfTest() {
                           op == Op::LINK_STATUS;
   if (ok && statusStep) {
     const bool paid = strncmp(text, "PAID", 4) == 0;
-    // El gateway simula el pago en la tercera consulta.
     if (!paid && ++selfTest.polls < 4) {
       testStep();
       return;
@@ -1171,7 +1218,7 @@ void processSerialInput() {
     Serial.printf(
         "STATE screen=%u demo=%d amount=%lu records=%u sd=%d enlace=%u "
         "heap=%lu psram=%lu fps=%u cuadro_ms=%lu audio=%d vol=%u "
-        "semana=%u meta=%u\n",
+        "semana=%u meta=%u simulado=%d\n",
         static_cast<unsigned>(state.screen), state.settings.demo,
         static_cast<unsigned long>(state.amount),
         static_cast<unsigned>(recordCount()), storageReady(),
@@ -1180,7 +1227,7 @@ void processSerialInput() {
         static_cast<unsigned long>(ESP.getFreePsram()), petFps,
         static_cast<unsigned long>(petFrameMs), audioReady(),
         state.settings.volume, state.summary.weekCount,
-        state.summary.weekGoal);
+        state.summary.weekGoal, netSimulated());
   }
 }
 
@@ -1274,6 +1321,7 @@ void loop() {
   processSerialInput();
 
   updateCharges();
+  updateNotices();
   updateWatch(millis());
   updateTimeouts(millis());
   updateStatus(millis());

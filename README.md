@@ -45,18 +45,18 @@ TamaKodi está antes y después de mostrar el código:
 ```text
 Cliente (con internet)          Vendedor (sin internet)          Punto con internet
 
-  App bancaria  ◀── QR ──  TamaKodi  ◀──── LoRa ────▶  Gateway  ◀── Wi-Fi ──▶  API de Pey
+  App bancaria  ◀── QR ──  TamaKodi  ◀── LoRa ──▶  Gateway  ◀── Wi-Fi ──▶  Servidor ──▶ Pey
 ```
 
 1. El vendedor escribe el monto en TamaKodi.
 2. TamaKodi envía la solicitud por LoRa al gateway.
-3. El gateway la pide a Pey y devuelve el QR por LoRa.
+3. El gateway la pasa al servidor, que la pide a Pey y devuelve el QR.
 4. El cliente escanea el QR con su aplicación bancaria y paga.
-5. Cada pocos segundos TamaKodi pregunta, a través del gateway, si ya se pagó.
-6. Cuando Pey lo confirma, Tama celebra y el cobro queda guardado.
+5. El servidor consulta a Pey y avisa a TamaKodi cuando se paga.
+6. Tama celebra y el cobro queda guardado.
 
-TamaKodi no usa Wi-Fi ni guarda el token de Pey. No hay servidor propio ni
-webhooks.
+TamaKodi no usa Wi-Fi ni guarda el token de Pey: lo tiene el servidor, que
+además avisa cuando se paga un cobro.
 
 ## Qué hace
 
@@ -107,9 +107,10 @@ no lleva conexiones: solo antena y alimentación.
    [licencia de Heltec](arduino_code/tamacodi_lora_test/README.md#licencia-heltec).
 2. Cablea según el diagrama, inserta una microSD en FAT32 y coloca las antenas
    LoRa en ambas placas.
-3. En `tamacodi_app` y en `tamacodi_gateway`, copia `arduino_secrets.h.example`
-   como `arduino_secrets.h`. Ambos llevan la misma `TAMA_LINK_KEY`; solo el
-   gateway lleva el Wi-Fi y el token de Pey.
+3. Inicia el [servidor](servidor_tamakodi/README.md) y da de alta el equipo y
+   el gateway. Copia sus datos en los `server_secrets.h` de `tamacodi_app` y
+   `tamacodi_gateway`, y el Wi-Fi en el `arduino_secrets.h` del gateway. Solo el
+   servidor lleva el token de Pey.
 4. Carga cada placa (cambia los puertos):
 
 ```text
@@ -118,7 +119,7 @@ arduino-cli compile --upload --fqbn "Heltec-esp32:esp32:heltec_wifi_lora_32_V4:C
 ```
 
 Para probar sin crear cobros, activa el **modo demo** en Ajustes. Con el modo
-demo apagado, **cada cobro es real**. Consulta el
+demo apagado, **cada cobro es real** si el servidor usa Pey real. Consulta el
 [README de la aplicación](arduino_code/tamacodi_app/README.md) y el
 [README del gateway](arduino_code/tamacodi_gateway/README.md).
 
@@ -144,6 +145,14 @@ repetidores, gateways y servidores.
 ```powershell
 py sitio_tamakodi/servidor.py
 ```
+
+## Servidor propio
+
+[`servidor_tamakodi`](servidor_tamakodi/README.md) es el servidor para varios
+TamaKodi: guarda el token de Pey, registra la cuenta de cada equipo, crea los
+cobros y avisa los pagos, con un
+[protocolo cifrado](servidor_tamakodi/PROTOCOLO.md). Las placas ya lo usan. Contra Pey
+real se probó un cobro QR con su aviso; falta el resto de las funciones.
 
 ## Pruebas del proyecto
 
@@ -179,13 +188,10 @@ py scripts/pey_cuentas.py estado ID_DE_LA_CUENTA
 ## Seguridad
 
 - No subas a Git `arduino_secrets.h`, `.env` ni licencias de las placas.
-- El token de Pey queda dentro del firmware del gateway y se puede extraer de su
-  flash: usa un token limitado y rótalo.
-- Los mensajes LoRa entre TamaKodi y el gateway van firmados, pero **no
-  cifrados**: montos y teléfonos se pueden escuchar. La prueba 3 no firma ni
-  cifra.
-- Quien obtenga una de las placas puede extraer la clave compartida: cámbiala si
-  se pierde un equipo.
+- El token de Pey solo está en el servidor.
+- Los mensajes entre TamaKodi y el servidor van **cifrados** con una clave por
+  equipo. La prueba 3 no cifra.
+- Quien obtenga un TamaKodi puede extraer su clave: desactívalo en el servidor.
 - La aplicación acepta teclas por el puerto USB para pruebas, incluso las que
   crean cobros o los marcan pagados. Fuera de pruebas, desactiva
   `SERIAL_TEST_KEYS` en `arduino_code/tamacodi_app/config.h`.

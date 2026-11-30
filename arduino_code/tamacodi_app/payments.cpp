@@ -5,6 +5,7 @@
 #include <time.h>
 
 #include "config.h"
+#include "lora_link.h"
 
 namespace {
 
@@ -13,13 +14,14 @@ constexpr uint8_t QR_PACKED_BYTES = (QR_MAX_MODULES + 7) / 8;
 constexpr uint8_t QR_MAX_VERSION = 24;
 
 constexpr uint32_t REPLY_TIMEOUT_MS = 3500;
-constexpr uint32_t POLL_MS = 8000;  // mientras el gateway consulta a Pey
+constexpr uint32_t POLL_MS = 8000;  // mientras el servidor consulta a Pey
 constexpr uint32_t JOB_LIMIT_MS = 45000;
 constexpr uint8_t MAX_RETRIES = 4;
 constexpr uint32_t REUSE_ID_MS = 120000;
-constexpr uint32_t ONLINE_FOR_MS = 100000;
+constexpr uint32_t ONLINE_FOR_MS = 120000;
 constexpr uint32_t PING_ONLINE_MS = 45000;
 constexpr uint32_t PING_SEARCH_MS = 10000;
+constexpr uint32_t PING_JITTER_MS = 5000;  // evita que varios equipos coincidan
 constexpr uint32_t RADIO_START_LIMIT_MS = 10000;
 
 enum class Step : uint8_t { IDLE, REQUESTING, WAITING, FETCHING, DONE };
@@ -28,7 +30,6 @@ struct {
   Step step;
   uint32_t id;
   PayParams params;
-  bool renewed;  // ya se repitio por un reinicio del gateway
   uint8_t next;  // siguiente parte esperada
   uint8_t total;
   uint8_t retries;
@@ -37,23 +38,29 @@ struct {
   QrError error;
 } job = {};
 
-// Un cobro nuevo sin respuesta se repite con el mismo id si se vuelve a pedir
-// enseguida: el gateway contesta lo que ya tenia, sin duplicarlo.
+// Un cobro nuevo sin respuesta se repite con la misma referencia si se vuelve a
+// pedir enseguida: el servidor contesta lo que ya tenia, sin duplicarlo.
 struct {
   uint32_t id;
   PayParams params;
   uint32_t at;
 } unanswered = {};
 
+struct {
+  bool pending;
+  uint32_t id;
+  ServerNotice data;
+} notice = {};
+
 uint8_t blob[RESULT_MAX + 1];
 size_t blobLength = 0;
 char progress[40] = "";
 int httpStatus = 0;
 
-uint32_t bootId = 0;  // arranque del gateway
-uint8_t gatewayStatus = STATUS_WIFI | STATUS_TOKEN;
+uint8_t serverStatus = PONG_READY;
 uint32_t pingId = 0;
 uint32_t pingSentAt = 0;
+uint32_t pingJitter = 0;
 uint32_t lastReplyAt = 0;
 bool replied = false;
 int16_t lastRssi = 0;
@@ -76,28 +83,19 @@ void syncClock(uint32_t epoch) {
 // ----------------------------------------------------------------- Envios
 
 bool sameCharge(const PayParams& a, const PayParams& b) {
-  return a.op == b.op && a.flags == b.flags && a.cents == b.cents &&
+  return a.op == b.op && a.test == b.test && a.cents == b.cents &&
          strcmp(a.phone, b.phone) == 0 && strcmp(a.label, b.label) == 0;
 }
 
 void sendRequest() {
-  static LinkMessage message;
-  message = {};
-  message.type = Msg::REQUEST;
-  message.id = job.id;
-  job.params.bootId = bootId;
-  packParams(job.params, message);
-  linkSend(message);
+  uint8_t data[MESSAGE_DATA];
+  const size_t length = packRequest(job.params, data);
+  protocolSend(Msg::REQUEST, job.id, data, length);
   job.sentAt = millis();
 }
 
 void requestPart() {
-  static LinkMessage message;
-  message = {};
-  message.type = Msg::GET_PART;
-  message.id = job.id;
-  message.seq = job.next;
-  linkSend(message);
+  protocolSend(Msg::GET_PART, job.id, &job.next, 1);
   job.sentAt = millis();
 }
 
@@ -121,12 +119,8 @@ void finish(QrError error) {
 
 QrError errorFor(Fail failure) {
   switch (failure) {
-    case Fail::NO_WIFI:
-      return QrError::GATEWAY_WIFI;
-    case Fail::NO_TOKEN:
-      return QrError::GATEWAY_TOKEN;
     case Fail::BUSY:
-      return QrError::GATEWAY_BUSY;
+      return QrError::BUSY;
     case Fail::CONNECTION:
       return QrError::CONNECTION;
     case Fail::HTTP:
@@ -135,42 +129,39 @@ QrError errorFor(Fail failure) {
       return QrError::BAD_RESPONSE;
     case Fail::TOO_LARGE:
       return QrError::TOO_LARGE;
+    case Fail::NO_ACCOUNT:
+      return QrError::NO_ACCOUNT;
+    case Fail::UNKNOWN_RESULT:
+      return QrError::UNKNOWN_RESULT;
+    case Fail::ACCOUNT_LOCKED:
+      return QrError::ACCOUNT_LOCKED;
     default:
       return QrError::REJECTED;
   }
 }
 
-void handleFail(const LinkMessage& message) {
-  if (message.length < 7) return;
-  const Fail failure = static_cast<Fail>(message.data[0]);
+void handleFail(const Message& message) {
+  if (message.length < 3) return;
   httpStatus = static_cast<int16_t>(message.data[1] | (message.data[2] << 8));
-  if (failure == Fail::STALE) {
-    bootId = get32(message.data + 3);
-    if (!job.renewed) {
-      job.renewed = true;
-      job.id = linkRandom();
-      job.step = Step::REQUESTING;
-      job.retries = 0;
-      sendRequest();
-      return;
-    }
-  }
-  finish(errorFor(failure));
+  finish(errorFor(static_cast<Fail>(message.data[0])));
 }
 
-void handlePart(const LinkMessage& message) {
-  if (message.seq != job.next || message.total == 0) return;
+void handlePart(const Message& message) {
+  if (message.length < 2) return;
+  const uint8_t part = message.data[0];
+  const uint8_t total = message.data[1];
+  const size_t size = message.length - 2;
+  if (part != job.next || total == 0) return;
   if (job.next == 0) {
-    job.total = message.total;
+    job.total = total;
     blobLength = 0;
   }
-  if (message.total != job.total ||
-      blobLength + message.length > RESULT_MAX) {
+  if (total != job.total || blobLength + size > RESULT_MAX) {
     finish(QrError::TOO_LARGE);
     return;
   }
-  memcpy(blob + blobLength, message.data, message.length);
-  blobLength += message.length;
+  memcpy(blob + blobLength, message.data + 2, size);
+  blobLength += size;
   ++job.next;
   Serial.printf("LORA: parte %u/%u recibida, rssi=%d snr=%d\n", job.next,
                 job.total, message.rssi, message.snr);
@@ -192,35 +183,69 @@ void handlePart(const LinkMessage& message) {
   finish(QrError::NONE);
 }
 
-void handleMessage(const LinkMessage& message) {
+// Texto precedido por su longitud.
+bool readText(const uint8_t*& in, const uint8_t* end, char* out, size_t size) {
+  if (in >= end) return false;
+  const size_t length = *in++;
+  if (length >= size || in + length > end) return false;
+  memcpy(out, in, length);
+  out[length] = '\0';
+  in += length;
+  return true;
+}
+
+void handleNotice(const Message& message) {
+  // Mientras uno espera, los demas se dejan: el servidor los repite.
+  if (notice.pending || message.length < 2) return;
+  const uint8_t* in = message.data + 1;
+  const uint8_t* end = message.data + message.length;
+  ServerNotice data = {};
+  if (message.data[0] == NOTICE_ACCOUNT) {
+    data.account = true;
+    if (!readText(in, end, data.status, sizeof(data.status))) return;
+  } else if (message.data[0] == NOTICE_PAYMENT) {
+    if (!readText(in, end, data.peyId, sizeof(data.peyId)) ||
+        !readText(in, end, data.txId, sizeof(data.txId)) || end - in != 8) {
+      return;
+    }
+    data.cents = get32(in);
+    data.paidAt = get32(in + 4);
+  } else {
+    return;
+  }
+  notice = {true, message.ref, data};
+}
+
+void handleMessage(const Message& message) {
   const bool active = job.step == Step::REQUESTING ||
                       job.step == Step::WAITING || job.step == Step::FETCHING;
-  // Solo cuentan las respuestas a algo que se pidio ahora, para que una
-  // grabacion antigua no se acepte.
-  const bool pong = message.type == Msg::PONG && message.id == pingId &&
-                    pingId != 0 && message.length >= 9;
-  const bool answer = active && message.id == job.id &&
+  // Solo cuentan los avisos y las respuestas a algo que se pidio ahora.
+  const bool incoming = message.type == Msg::NOTICE;
+  const bool pong = message.type == Msg::PONG && message.ref == pingId &&
+                    pingId != 0 && message.length >= 5;
+  const bool answer = active && message.ref == job.id &&
                       (message.type == Msg::WORKING ||
                        message.type == Msg::PART || message.type == Msg::FAIL);
-  if (!pong && !answer) return;
+  if (!incoming && !pong && !answer) return;
 
   replied = true;
   lastReplyAt = millis();
   lastRssi = message.rssi;
   lastSnr = message.snr;
 
-  if (pong) {
+  if (incoming) {
+    handleNotice(message);
+  } else if (pong) {
     pingId = 0;
-    bootId = get32(message.data);
-    syncClock(get32(message.data + 4));
-    gatewayStatus = message.data[8];
-    Serial.printf("LORA: gateway responde, rssi=%d snr=%d estado=%u\n",
-                  lastRssi, lastSnr, gatewayStatus);
+    syncClock(get32(message.data));
+    serverStatus = message.data[4];
+    Serial.printf("LORA: servidor responde, rssi=%d snr=%d estado=%u\n",
+                  lastRssi, lastSnr, serverStatus);
   } else if (message.type == Msg::WORKING) {
     if (job.step == Step::REQUESTING) job.step = Step::WAITING;
     job.retries = 0;
     job.sentAt = millis();
-    strlcpy(progress, "El gateway consulta a Pey", sizeof(progress));
+    strlcpy(progress, "Consultando a Pey", sizeof(progress));
   } else if (message.type == Msg::PART) {
     handlePart(message);
   } else {
@@ -248,7 +273,7 @@ void checkTimeouts(uint32_t now) {
     if (now - job.startedAt >= JOB_LIMIT_MS) {
       finish(QrError::NO_REPLY);
     } else if (quiet >= POLL_MS) {
-      // Preguntar de nuevo no repite la operacion: el id es el mismo.
+      // Preguntar de nuevo no repite la operacion: la referencia es la misma.
       if (++job.retries > MAX_RETRIES) {
         finish(QrError::NO_REPLY);
       } else {
@@ -278,47 +303,57 @@ void netBegin() {
   setenv("TZ", TIME_ZONE, 1);
   tzset();
   beganAt = millis();
+  protocolBegin();
   linkBegin();
 }
 
 void netPing() {
-  if (linkRadioState() != RadioState::READY) return;
-  static LinkMessage message;
-  message = {};
-  message.type = Msg::PING;
-  message.id = linkRandom();
-  pingId = message.id;
+  if (linkRadioState() != RadioState::READY || !protocolReady()) return;
+  pingId = linkRandom();
   pingSentAt = millis();
-  linkSend(message);
+  pingJitter = linkRandom() % PING_JITTER_MS;
+  protocolSend(Msg::PING, pingId);
 }
 
 void netUpdate() {
-  static LinkMessage message;
-  while (linkReceive(message)) handleMessage(message);
+  static Message message;
+  while (protocolReceive(message)) handleMessage(message);
 
   const uint32_t now = millis();
   if (payBusy()) {
     checkTimeouts(now);
     return;
   }
-  const uint32_t every =
-      netState() == LinkStatus::SEARCHING ? PING_SEARCH_MS : PING_ONLINE_MS;
+  const uint32_t every = pingJitter + (netState() == LinkStatus::SEARCHING
+                                           ? PING_SEARCH_MS
+                                           : PING_ONLINE_MS);
   if (!pingSentAt || now - pingSentAt >= every) netPing();
 }
 
 LinkStatus netState() {
-  const RadioState radio = linkRadioState();
-  if (radio == RadioState::NO_KEY) return LinkStatus::NO_KEY;
-  if (radio == RadioState::STARTING) {
+  if (!protocolReady()) return LinkStatus::NO_KEY;
+  if (linkRadioState() == RadioState::STARTING) {
     return millis() - beganAt > RADIO_START_LIMIT_MS ? LinkStatus::STUCK
                                                      : LinkStatus::STARTING;
   }
   if (!replied || millis() - lastReplyAt > ONLINE_FOR_MS) {
     return LinkStatus::SEARCHING;
   }
-  const uint8_t needed = STATUS_WIFI | STATUS_TOKEN;
-  return (gatewayStatus & needed) == needed ? LinkStatus::ONLINE
-                                            : LinkStatus::NO_INTERNET;
+  return serverStatus & PONG_READY ? LinkStatus::ONLINE
+                                   : LinkStatus::NO_ACCOUNT;
+}
+
+bool netSimulated() { return replied && (serverStatus & PONG_SIMULATED); }
+
+bool netNotice(ServerNotice& out) {
+  if (!notice.pending) return false;
+  out = notice.data;
+  return true;
+}
+
+void netNoticeDone(bool confirm) {
+  if (notice.pending && confirm) protocolSend(Msg::NOTICE_ACK, notice.id);
+  notice.pending = false;
 }
 
 int16_t netRssi() { return lastRssi; }
@@ -330,9 +365,8 @@ int32_t netSecondsSinceReply() {
 }
 
 QrError payStart(const PayParams& params) {
-  const RadioState radio = linkRadioState();
-  if (radio == RadioState::NO_KEY) return QrError::NO_KEY;
-  if (radio != RadioState::READY) return QrError::NO_RADIO;
+  if (!protocolReady()) return QrError::NO_KEY;
+  if (linkRadioState() != RadioState::READY) return QrError::NO_RADIO;
   job = {};
   job.step = Step::REQUESTING;
   job.params = params;
@@ -397,17 +431,19 @@ const char* qrErrorText(QrError error) {
     case QrError::NO_RADIO:
       return "La radio no esta lista";
     case QrError::NO_KEY:
-      return "Falta la clave LoRa";
+      return "Falta la clave";
     case QrError::NO_REPLY:
-      return "El gateway no responde";
-    case QrError::GATEWAY_WIFI:
-      return "Gateway sin Wi-Fi";
-    case QrError::GATEWAY_TOKEN:
-      return "Gateway sin token Pey";
-    case QrError::GATEWAY_BUSY:
-      return "Gateway ocupado";
+      return "El servidor no responde";
+    case QrError::BUSY:
+      return "Muy seguido, espera";
     case QrError::CONNECTION:
-      return "Gateway no llega a Pey";
+      return "No se llega a Pey";
+    case QrError::NO_ACCOUNT:
+      return "Sin cuenta activa";
+    case QrError::UNKNOWN_RESULT:
+      return "Revisa con Conciliar";
+    case QrError::ACCOUNT_LOCKED:
+      return "Cuenta ya registrada";
     case QrError::HTTP: {
       if (httpStatus == 429) return "Limite de llamadas Pey";
       static char message[32];

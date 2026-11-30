@@ -13,9 +13,13 @@ wheels/
 .env
 arduino_code/tamacodi_first_test/arduino_secrets.h
 arduino_code/**/arduino_secrets.h
+arduino_code/**/server_secrets.h
 
 # Datos del sitio TamaKodi (cuentas registradas)
 sitio_tamakodi/datos/
+
+# Datos del servidor TamaKodi (claves de equipos)
+servidor_tamakodi/datos/
 
 # Instrucciones locales
 CLAUDE.md

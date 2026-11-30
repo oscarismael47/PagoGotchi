@@ -48,6 +48,9 @@ QrError chargeCreate(PayType type, uint32_t cents, const char* phone,
                      const Settings& settings);
 QrError chargeCheck(uint32_t recordId, const Settings& settings);
 QrError chargeSync(const Settings& settings);
+// Registra un pago avisado por el servidor. Devuelve true si se puede confirmar
+// el aviso; outcome queda en PAID cuando hay algo que celebrar.
+bool chargeNotice(const ServerNotice& notice, bool demo, Outcome& outcome);
 void chargesCancel();
 bool chargesBusy();
 // Llamar en cada vuelta; true cuando hay algo que contar.

@@ -4,12 +4,10 @@
 #include <Arduino.h>
 #include <SPI.h>
 
-#include "lora_link.h"
+#include "protocol.h"
 
 enum class PayType : uint8_t { QR, PHONE, LINK };
 enum class PayStatus : uint8_t { PAID, PENDING, CANCELED, EXPIRED };
-
-constexpr size_t TX_ID_SIZE = 32;
 
 struct Record {
   uint32_t id;

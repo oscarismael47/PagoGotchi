@@ -3,23 +3,26 @@
 Aplicacion para la Heltec ESP32 LoRa 32 V4 con TFT ILI9488, teclado matricial y
 microSD. Tama, la mascota, acompana cada pantalla: come monedas al cobrar, sube
 de nivel, se duerme y pide cobros cuando tiene hambre. No usa Wi-Fi: pide el QR
-por LoRa a una segunda Heltec, el
-[gateway](../tamacodi_gateway/README.md).
+por LoRa a traves de una segunda Heltec, el
+[gateway](../tamacodi_gateway/README.md), que lo comunica con el
+[servidor](../../servidor_tamakodi/README.md).
 
 El objetivo es que un vendedor sin internet cobre el monto exacto y sepa en el
 momento que le pagaron. **Quien paga si necesita internet** en su telefono.
 
-## Que necesita el gateway
+## Que necesita conexion
 
-| Sin gateway disponible | Con gateway en alcance y con internet |
+| Sin gateway o servidor | Con ambos disponibles |
 |---|---|
 | Ver historial y reportes | Crear QR, enlaces y cobros por telefono |
-| Marcar cobros a mano | Confirmar pagos automaticamente |
+| Marcar cobros a mano | Recibir el aviso de pago |
 | Usar el modo demo | Conciliar |
 
-Las barras del encabezado muestran la senal: verdes si el gateway esta
-disponible, amarillas si se esta buscando o no tiene internet. El alcance a
-distancia todavia no se ha medido.
+Las barras del encabezado muestran la senal: verdes si el servidor esta
+disponible, amarillas si se esta buscando o el equipo no tiene una cuenta activa.
+Cuando el servidor usa Pey simulado aparece la etiqueta `SIMUL`: **esos cobros
+no son reales**, pero se guardan en el historial real si el modo demo esta
+apagado. El alcance a distancia todavia no se ha medido.
 
 ## Preparacion
 
@@ -29,12 +32,14 @@ distancia todavia no se ha medido.
    MAX98357A se conecta como indica
    [`tamacodi_audio_test`](../tamacodi_audio_test/README.md), que sirve para
    revisar el cableado.
-2. Copia `arduino_secrets.h.example` como `arduino_secrets.h` y define
-   `TAMA_LINK_KEY`, identica a la del gateway. El archivo esta excluido de Git.
+2. Da de alta el equipo en el
+   [servidor](../../servidor_tamakodi/README.md#usarlo) y copia las dos lineas que
+   imprime en `server_secrets.h` (hay un `.example`). El archivo esta excluido de
+   Git y su clave es unica para este equipo.
 3. Instala la libreria Heltec ESP32 y `TFT_eSPI`, y activa la
    [licencia de Heltec](../tamacodi_lora_test/README.md#licencia-heltec) de la
    placa. Inserta una microSD en FAT32.
-4. Prepara el [gateway](../tamacodi_gateway/README.md).
+4. Inicia el servidor y prepara el [gateway](../tamacodi_gateway/README.md).
 5. Compila y carga (cambia `COM7`):
 
 ```text
@@ -63,8 +68,9 @@ un cobro en curso). El pie de cada pantalla indica las teclas disponibles.
 
 ## Estado de un cobro
 
-Todo cobro se guarda como **pendiente** en cuanto Pey lo crea. Mientras esta en
-pantalla, TamaKodi pregunta cada 6 s si se pago:
+Todo cobro se guarda como **pendiente** en cuanto Pey lo crea. El servidor
+**avisa** cuando se paga, aunque ya no este en pantalla; como respaldo, mientras
+lo esta, TamaKodi pregunta cada 20 s:
 
 - **Pagado:** Pey lo confirma y Tama celebra, sin pulsar nada.
 - **Vencido:** al terminar la vigencia se consulta una ultima vez. Si no hay
@@ -93,9 +99,12 @@ los 16 pagos mas recientes:
 Los cobros creados antes de esta version no tienen identificador de Pey; solo se
 vinculan por monto y fecha.
 
+Un aviso que llega en modo demo se deja sin confirmar para que el servidor lo
+repita despues.
+
 ## Modo demo
 
-En Ajustes, opcion `1`. Simula todo sin usar el gateway (el cobro "se paga" a los
+En Ajustes, opcion `1`. Simula todo sin usar la radio (el cobro "se paga" a los
 14 s) y usa archivos separados. La etiqueta `DEMO` aparece en el encabezado.
 
 ## Tama
@@ -123,7 +132,7 @@ registradas en la microSD (hasta 104):
 
 Por ejemplo, con 5 cobros cada semana la meta pasa de 3 a 6; con 30, sube a 6,
 12, 24 y 31. Tama la anuncia al encender y cada lunes, y celebra al cumplirla.
-Necesita la hora del gateway; sin ella cuenta los cobros desde que se encendio.
+Necesita la hora del servidor; sin ella cuenta los cobros desde que se encendio.
 El modo demo calcula su propia meta con sus datos.
 
 ## Sonidos
@@ -157,7 +166,7 @@ suenan.
 | `demo.csv` | Lo mismo para el modo demo |
 
 Tipos: `QR`, `TEL`, `ENLACE`. Estados: `PAGADO`, `PENDIENTE`, `VENCIDO`,
-`CANCELADO`. La hora la entrega el gateway (centro de Mexico). La fecha de un
+`CANCELADO`. La hora la entrega el servidor (centro de Mexico). La fecha de un
 cobro confirmado es la del pago. Sin hora se guarda `0` y "hoy" significa los
 cobros desde que se encendio. Se cargan en memoria hasta 1500 cobros. Si la
 tarjeta falla, la pantalla lo avisa; los cambios quedan en memoria y se intentan escribir al recuperarla, pero se pierden si se apaga
@@ -172,7 +181,7 @@ A 115200 baudios:
 
 | Letra | Accion |
 |---|---|
-| `T` | Prueba las 7 operaciones por LoRa con respuestas simuladas en el gateway: no llama a Pey ni escribe en la microSD |
+| `T` | Prueba 9 pasos por LoRa, gateway y servidor con respuestas ficticias, incluido un aviso: no llama a Pey ni escribe en la microSD |
 | `V` | Dibuja vistas de ejemplo en memoria y las envia como capturas, sin ejecutar acciones |
 | `S` | Captura de la pantalla actual |
 | `A` | Toca el siguiente sonido, sin ejecutar acciones |
@@ -192,8 +201,9 @@ las pruebas.
 | `pet.cpp` | Animaciones de Tama |
 | `blit.cpp` | Envio rapido a la TFT |
 | `charges.cpp` | Cobros, consultas, conciliacion y modo demo |
-| `payments.cpp` | Solicitud al gateway, reintentos, hora y matriz QR |
-| `lora_link.cpp` | Radio y firma de mensajes (identico en el gateway) |
+| `payments.cpp` | Solicitudes, reintentos, avisos, hora y matriz QR |
+| `protocol.cpp` | Cifrado y mensajes del protocolo 3 |
+| `lora_link.cpp` | Radio (identico en el gateway) |
 | `storage.cpp` | microSD y ajustes |
 | `keypad.cpp` | Teclado |
 | `audio.cpp` | Sonidos por I2S |

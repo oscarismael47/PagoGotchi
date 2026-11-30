@@ -1,44 +1,34 @@
 # Gateway TamaKodi
 
-Segunda Heltec ESP32 LoRa 32 V4. Recibe por LoRa las solicitudes de TamaKodi,
-llama a la API de Pey por Wi-Fi y devuelve la respuesta por LoRa. TamaKodi no
-usa Wi-Fi ni necesita el token de Pey.
+Segunda Heltec ESP32 LoRa 32 V4. Es un **puente** entre los TamaKodi (LoRa) y el
+[servidor](../../servidor_tamakodi/README.md) (Wi-Fi). Copia las tramas sin
+leerlas: no tiene las claves de los equipos ni el token de Pey.
 
-| Operacion | Endpoint de Pey |
-|---|---|
-| Crear QR | `POST /codi/qr` |
-| Cobro por telefono | `POST /codi/pn` |
-| Enlace de pago | `POST /payment-link/create` |
-| Consultar un QR | `GET /transaction/codi/qr/{id}` |
-| Consultar un cobro por telefono | `GET /transaction/{id}` |
-| Consultar un enlace | `GET /payment-link/{id}` |
-| Conciliar | `GET /transaction/api-key` |
-
-El pago se confirma **consultando** a Pey, sin servidor ni webhooks.
+```text
+TamaKodi ◀── LoRa ──▶ Gateway ◀── Wi-Fi ──▶ Servidor ──▶ Pey
+```
 
 ## Donde colocarlo
 
 En un punto con Wi-Fi de 2.4 GHz y alimentacion permanente, lo mas alto y
-despejado posible respecto a donde se usara TamaKodi, siempre con su antena.
-Solo hace falta conectarlo: no usa pantalla externa, teclado ni microSD. El
+despejado posible respecto a donde se usara TamaKodi, siempre con su antena. El
 **alcance todavia no se ha medido**; las pruebas se hicieron con las placas
 cercanas.
 
 ## Preparacion
 
 1. Coloca las antenas LoRa en **ambas** placas antes de encenderlas.
-2. Copia `arduino_secrets.h.example` como `arduino_secrets.h` y completa:
-   Wi-Fi de 2.4 GHz, token de Pey y `TAMA_LINK_KEY`.
-   Opcionales: `PEY_BANK_ACCOUNT_ID` (cuenta que recibe los cobros CoDi,
-   registrada con `scripts/pey_cuentas.py`), `PEY_SUCCESS_URL` y
-   `PEY_BACK_URL` (a donde regresa el cliente de un enlace de pago; por defecto
-   `https://pey.mx`).
-3. Usa la **misma** `TAMA_LINK_KEY` en
-   `../tamacodi_app/arduino_secrets.h` (al azar, 32 caracteres o mas; con menos
-   de 16 la radio no inicia). Por ejemplo:
-   `py -c "import secrets; print(secrets.token_hex(24))"`
-4. Cada placa necesita su
+2. Copia `arduino_secrets.h.example` como `arduino_secrets.h` con tu Wi-Fi.
+3. En el servidor ejecuta `py servidor.py nuevo-gateway --nombre ...`.
+4. Copia `server_secrets.h.example` como `server_secrets.h` con la direccion del
+   servidor y el token. Ambos archivos estan excluidos de Git.
+5. Cada placa necesita su
    [licencia de Heltec](../tamacodi_lora_test/README.md#licencia-heltec).
+
+Para usar el servidor en tu computadora, inicialo con `--host 0.0.0.0`, pon su
+direccion local (por ejemplo `http://192.168.1.50:8200`) y permite Python en el
+firewall para redes privadas. Si la direccion cambia, hay que cargar el gateway
+otra vez. Fuera de pruebas usa `https://`: por HTTP el token viaja legible.
 
 ## Carga
 
@@ -53,67 +43,42 @@ arduino-cli compile --upload --fqbn "Heltec-esp32:esp32:heltec_wifi_lora_32_V4:C
 
 Librerias: Heltec ESP32 y `ArduinoJson`.
 
-## Pantalla OLED
+## Pantalla OLED y puerto serie
 
-Estado del Wi-Fi e IP, estado de la radio, ultimo evento y, tras escuchar a
-TamaKodi, RSSI, SNR y numero de solicitudes.
+La OLED muestra el Wi-Fi, el estado del servidor, la radio, la senal del ultimo
+mensaje y cuantas tramas subieron (`^`) y bajaron (`v`). En el Monitor Serie
+(115200), `?` escribe el estado y `http=` el ultimo codigo del servidor (401:
+token no valido; negativo: sin conexion).
 
 ## Prueba sin llamar a Pey
 
-Con ambas placas encendidas, abre el Monitor Serie de **TamaKodi** (115200) en la
-pantalla de inicio y envia `T`. El gateway responde las siete operaciones con
-datos simulados (el pago "llega" en la tercera consulta) y TamaKodi informa
-`PRUEBA: terminada, 7 de 7 pasos correctos`. En el gateway, `?` muestra su
-estado.
+Con el servidor y ambas placas encendidos, abre el Monitor Serie de **TamaKodi**
+en la pantalla de inicio y envia `T`. El servidor contesta con datos ficticios y
+TamaKodi informa `PRUEBA: terminada, 9 de 9 pasos correctos`.
 
-## Protocolo
+Resultado con las placas cercanas y el servidor en la misma red (tres corridas,
+27 de 27 pasos): consultas de alrededor de 1 s, un QR de 520 caracteres en unos
+5 s, la conciliacion de 16 pagos en unos 11 s y un reintento en dos corridas.
 
-Radio: 915 MHz, SF9, 125 kHz, 4/5, preambulo 8, 10 dBm. Definido en
-`lora_link.h`, **identico** en ambas carpetas. Version 2: ambas placas deben
-cargarse juntas.
+## Funcionamiento
 
-Trama: `'T' 'C' version tipo id(4) parte total datos(0-200) firma(8)`.
+- Radio: 915 MHz, SF9, 125 kHz, 4/5, preambulo 8, 10 dBm. `lora_link.h/.cpp`
+  son **identicos** en ambas carpetas.
+- Formato y cifrado: [protocolo 3](../../servidor_tamakodi/PROTOCOLO.md). Ambas
+  placas deben cargarse juntas; no es compatible con la version 2.
+- Una tarea sube lo que oye (`POST /gw/subida`) y otra espera lo que hay que
+  transmitir (`GET /gw/bajada`).
+- Solo sube tramas de los equipos; ignora lo que transmiten otros gateways.
 
-| TamaKodi | Gateway | Significado |
-|---|---|---|
-| `PING` | `PONG` | Disponibilidad, hora, Wi-Fi y token |
-| `REQUEST` | `WORKING` | Operacion recibida; consultando a Pey |
-| `REQUEST` | `PART 0` o `FAIL` | Resultado |
-| `GET_PART n` | `PART n` | Partes siguientes, de 192 bytes |
+## Version anterior
 
-El texto de cada respuesta esta descrito junto a `enum class Op`. TamaKodi
-dirige los reintentos: 3.5 s por respuesta, hasta 4 veces; mientras Pey responde
-pregunta cada 8 s, con un limite de 45 s. En pruebas cercanas, una consulta
-tardo menos de 1 s, un QR de 520 caracteres 4 s y la conciliacion 8 s, sin
-contar lo que tarda Pey.
-
-## Seguridad
-
-- Cada trama va firmada con HMAC-SHA256 (8 bytes). Las que no coinciden se
-  ignoran, de modo que un tercero sin la clave no puede inyectar un QR ni crear
-  cobros.
-- El contenido **no va cifrado**: montos, telefonos e
-  identificadores se pueden escuchar.
-- Repetir una solicitud con el mismo id no llama otra vez a Pey. Si un cobro
-  queda sin respuesta y se vuelve a pedir igual antes de 2 minutos, TamaKodi usa
-  el mismo id. Cancelar mientras se genera, en cambio, no detiene al gateway.
-- Cada arranque del gateway tiene un numero propio, asi que no acepta
-  solicitudes grabadas antes de reiniciar.
-- El gateway deja al menos 3 s entre cobros nuevos y 1.5 s entre consultas, y no
-  imprime el token. Pey puede responder `429` si se agota su limite de llamadas
-  (no documentado); TamaKodi consulta entonces cada 20 s.
-- Quien obtenga una de las placas puede extraer la clave de su flash. Cambia la
-  clave si se pierde un equipo.
+El gateway que llamaba a Pey directamente (protocolo 2) esta en el commit
+`807690a`.
 
 ## Pendiente
-
-En orden de prioridad:
 
 1. Pruebas de alcance. La compilacion usa la opcion por defecto sin amplificador
    de radio (`LORA_FEM_TYPE`); elige la que corresponda a la revision de tus
    placas antes de medir.
-2. Probar el comportamiento con el gateway apagado o sin Wi-Fi.
-3. Atender varios TamaKodi: hoy se procesa una solicitud a la vez, se guarda la
-   ultima respuesta y no se ha probado con mas de uno.
-4. Probar el registro de una cuenta bancaria.
-5. Webhooks y un servidor, para avisos inmediatos sin consultar.
+2. Probar el comportamiento sin Wi-Fi y con varios TamaKodi.
+3. HTTPS contra un servidor publico.

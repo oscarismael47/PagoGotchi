@@ -1,6 +1,7 @@
 #include "charges.h"
 
 #include "config.h"
+#include "lora_link.h"
 
 namespace {
 
@@ -59,8 +60,8 @@ bool settle(uint32_t recordId, const Payment& payment) {
 }
 
 // Un pago adicional (por ejemplo, un QR pagado dos veces) es otro registro.
-void addPayment(PayType type, const char* contact, const char* peyId,
-                const Payment& payment) {
+Record addPayment(PayType type, const char* contact, const char* peyId,
+                  const Payment& payment) {
   Record record = {};
   record.type = type;
   record.status = PayStatus::PAID;
@@ -70,6 +71,7 @@ void addPayment(PayType type, const char* contact, const char* peyId,
   strlcpy(record.peyId, peyId, sizeof(record.peyId));
   strlcpy(record.txId, payment.txId, sizeof(record.txId));
   recordAdd(record);
+  return record;
 }
 
 // ------------------------------------------------------------- Resultados
@@ -273,6 +275,38 @@ QrError chargeSync(const Settings& settings) {
   PayParams params = {};
   params.op = Op::SYNC;
   return start(params, settings.demo);
+}
+
+bool chargeNotice(const ServerNotice& notice, bool demo, Outcome& outcome) {
+  outcome = {};
+  if (strncmp(notice.peyId, "TEST", 4) == 0) return true;  // no se guarda
+  if (demo) return false;  // es de los cobros reales: que llegue despues
+  const Record* known = recordByTx(notice.txId);
+  if (known) return known->saved;
+
+  Payment payment = {};
+  strlcpy(payment.txId, notice.txId, sizeof(payment.txId));
+  strlcpy(payment.payableId, notice.peyId, sizeof(payment.payableId));
+  payment.cents = notice.cents;
+  payment.paidAt = notice.paidAt;
+  const Record* record = recordByPeyId(notice.peyId);
+  if (record && record->status == PayStatus::PAID && !record->txId[0]) {
+    return settle(record->id, payment);  // ya se habia marcado a mano
+  }
+  outcome.type = EventType::PAID;
+  outcome.cents = notice.cents;
+  if (record && record->status != PayStatus::PAID) {
+    outcome.recordId = record->id;
+    outcome.saved = settle(record->id, payment);
+  } else {
+    // Otro pago del mismo QR, o un cobro cuya respuesta no llego.
+    const Record added =
+        addPayment(record ? record->type : PayType::QR,
+                   record ? record->contact : "", notice.peyId, payment);
+    outcome.recordId = added.id;
+    outcome.saved = added.saved;
+  }
+  return outcome.saved;
 }
 
 void chargesCancel() {
