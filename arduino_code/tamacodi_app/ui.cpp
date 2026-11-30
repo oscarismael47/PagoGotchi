@@ -95,8 +95,15 @@ void button(int16_t y, const char* label, bool enabled, uint16_t color) {
 String phoneText(const char* digits, bool placeholders) {
   String out;
   const size_t length = strlen(digits);
+  // Ciudad de Mexico, Guadalajara y Monterrey usan lada de 2 digitos
+  // (55 1234 5678); el resto del pais, de 3 (477 123 4567).
+  const bool shortArea =
+      length >= 2 &&
+      (!strncmp(digits, "55", 2) || !strncmp(digits, "56", 2) ||
+       !strncmp(digits, "33", 2) || !strncmp(digits, "81", 2));
+  const size_t firstSpace = shortArea ? 2 : 3;
   for (size_t i = 0; i < PHONE_DIGITS; ++i) {
-    if (i == 2 || i == 6) out += ' ';
+    if (i == firstSpace || i == 6) out += ' ';
     if (i < length) {
       out += digits[i];
     } else if (placeholders) {
@@ -117,8 +124,48 @@ String dateText(uint32_t epoch) {
 }
 
 uint16_t statusColor(PayStatus status) {
-  if (status == PayStatus::PAID) return C_MINT;
-  return status == PayStatus::PENDING ? C_GOLD : C_CORAL;
+  switch (status) {
+    case PayStatus::PAID:
+      return C_MINT;
+    case PayStatus::PENDING:
+      return C_GOLD;
+    case PayStatus::EXPIRED:
+      return C_ORANGE;
+    default:
+      return C_CORAL;
+  }
+}
+
+const char* statusLabel(PayStatus status) {
+  switch (status) {
+    case PayStatus::PAID:
+      return "Pagado";
+    case PayStatus::PENDING:
+      return "Pendiente";
+    case PayStatus::EXPIRED:
+      return "Vencido";
+    default:
+      return "Cancelado";
+  }
+}
+
+const char* typeLabel(PayType type) {
+  switch (type) {
+    case PayType::PHONE:
+      return "Por telefono";
+    case PayType::LINK:
+      return "Enlace de pago";
+    default:
+      return "Codigo QR";
+  }
+}
+
+String clockText(uint32_t seconds) {
+  char out[12];
+  snprintf(out, sizeof(out), "%lu:%02lu",
+           static_cast<unsigned long>(seconds / 60),
+           static_cast<unsigned long>(seconds % 60));
+  return out;
 }
 
 float goalRatio(const AppState& state) {
@@ -137,14 +184,12 @@ uint16_t accentFor(Screen s) {
     case Screen::PHONE_NUMBER:
     case Screen::PHONE_AMOUNT:
     case Screen::PHONE_CONFIRM:
+    case Screen::PHONE_WAIT:
+    case Screen::SYNC:
       return C_SKY;
     case Screen::HISTORY:
     case Screen::RECORD:
       return C_GOLD;
-    case Screen::CLIENTS:
-    case Screen::CLIENT:
-    case Screen::CLIENT_ADD:
-      return C_VIOLET;
     case Screen::REPORTS:
       return C_ORANGE;
     case Screen::SETTINGS:
@@ -157,17 +202,17 @@ uint16_t accentFor(Screen s) {
 }
 
 String titleFor(const AppState& state) {
-  const size_t count = state.screen == Screen::CLIENTS ? clientCount()
-                                                       : recordCount();
-  const size_t pages = max<size_t>(1, (count + ROWS_PER_PAGE - 1) /
+  const size_t pages = max<size_t>(1, (recordCount() + ROWS_PER_PAGE - 1) /
                                           ROWS_PER_PAGE);
   switch (state.screen) {
     case Screen::QR_AMOUNT:
-      return "Cobro QR";
+      return state.kind == PayType::LINK ? "Enlace de pago" : "Cobro QR";
     case Screen::QR_WAIT:
       return "Generando";
-    case Screen::QR_SHOW:
-      return "Cobra " + uiMoney(state.amount);
+    case Screen::PHONE_WAIT:
+      return "Esperando pago";
+    case Screen::SYNC:
+      return "Conciliar";
     case Screen::SUCCESS:
       return "Listo";
     case Screen::PHONE_NUMBER:
@@ -178,12 +223,6 @@ String titleFor(const AppState& state) {
       return "Historial " + String(state.page + 1) + "/" + String(pages);
     case Screen::RECORD:
       return "Cobro #" + String(state.recordId);
-    case Screen::CLIENTS:
-      return "Clientes " + String(state.page + 1) + "/" + String(pages);
-    case Screen::CLIENT:
-      return "Cliente";
-    case Screen::CLIENT_ADD:
-      return "Nuevo cliente";
     case Screen::REPORTS:
       return "Reportes " + String(state.page + 1) + "/" + String(REPORT_PAGES);
     case Screen::SETTINGS:
@@ -194,6 +233,44 @@ String titleFor(const AppState& state) {
       return "Informacion";
     default:
       return "";
+  }
+}
+
+// Barras segun la intensidad con que se escucha al gateway.
+void drawSignal() {
+  const LinkStatus link = netState();
+  const bool online =
+      link == LinkStatus::ONLINE || link == LinkStatus::NO_INTERNET;
+  const uint16_t color = link == LinkStatus::ONLINE        ? C_MINT
+                         : link == LinkStatus::NO_INTERNET ? C_GOLD
+                         : link == LinkStatus::SEARCHING   ? C_GOLD
+                                                           : C_CORAL;
+  const int16_t rssi = netRssi();
+  const int bars = !online       ? 1
+                   : rssi > -70  ? 4
+                   : rssi > -90  ? 3
+                   : rssi > -110 ? 2
+                                 : 1;
+  for (int i = 0; i < 4; ++i) {
+    const int h = 5 + i * 4;
+    canvas->fillRect(420 + i * 6, 26 - h, 4, h, i < bars ? color : C_EDGE);
+  }
+}
+
+const char* linkText() {
+  switch (netState()) {
+    case LinkStatus::ONLINE:
+      return "Conectado";
+    case LinkStatus::NO_INTERNET:
+      return "Sin internet";
+    case LinkStatus::SEARCHING:
+      return "Buscando";
+    case LinkStatus::NO_KEY:
+      return "Sin clave";
+    case LinkStatus::STUCK:
+      return "Radio detenida";
+    default:
+      return "Iniciando";
   }
 }
 
@@ -212,15 +289,7 @@ void renderHeader(const AppState& state) {
   chip(362, 17, 48, "Nv " + String(petLevel(state.summary.xp)), C_VIOLET,
        C_DARK);
 
-  const WifiState wifi = netState();
-  const uint16_t wifiColor = wifi == WifiState::CONNECTED    ? C_MINT
-                             : wifi == WifiState::CONNECTING ? C_GOLD
-                                                             : C_CORAL;
-  for (int i = 0; i < 4; ++i) {
-    const int h = 5 + i * 4;
-    const bool lit = wifi == WifiState::CONNECTED || i == 0;
-    canvas->fillRect(420 + i * 6, 26 - h, 4, h, lit ? wifiColor : C_EDGE);
-  }
+  drawSignal();
 
   const uint16_t sdColor = storageReady() ? C_MINT : C_CORAL;
   canvas->fillRoundRect(452, 7, 18, 21, 3, sdColor);
@@ -233,11 +302,11 @@ void renderHeader(const AppState& state) {
 void hintsFor(const AppState& state, Hint (&hints)[4]) {
   switch (state.screen) {
     case Screen::HOME:
-      hints[0] = {"1-6", "Abrir"};
+      hints[0] = {"1-7", "Abrir"};
       hints[1] = {"0", "Acariciar a Codi"};
       break;
     case Screen::QR_AMOUNT:
-      hints[0] = {"#", "Generar QR"};
+      hints[0] = {"#", state.kind == PayType::LINK ? "Crear" : "Generar QR"};
       hints[1] = {"*", "Borrar"};
       hints[2] = {"*", "Mantener: inicio"};
       break;
@@ -252,10 +321,24 @@ void hintsFor(const AppState& state, Hint (&hints)[4]) {
         hints[0] = {"*", "Si, cancelar"};
         hints[1] = {"#", "No, volver"};
       } else {
-        hints[0] = {"#", "Pagado"};
+        hints[0] = {"#", "Pagado a mano"};
         hints[1] = {"0", "Dejar pendiente"};
         hints[2] = {"*", "Cancelar"};
       }
+      break;
+    case Screen::PHONE_WAIT:
+      if (state.confirm == Confirm::CANCEL) {
+        hints[0] = {"0", "Si, cancelar"};
+        hints[1] = {"*", "No, volver"};
+      } else {
+        hints[0] = {"#", "Consultar ya"};
+        hints[1] = {"*", "Dejar pendiente"};
+        hints[2] = {"0", "Cancelar"};
+      }
+      break;
+    case Screen::SYNC:
+      hints[0] = {"#", "Repetir"};
+      hints[1] = {"*", "Inicio"};
       break;
     case Screen::SUCCESS:
       hints[0] = {"#", "Otro cobro"};
@@ -267,7 +350,7 @@ void hintsFor(const AppState& state, Hint (&hints)[4]) {
       hints[1] = {"*", "Borrar / volver"};
       break;
     case Screen::PHONE_CONFIRM:
-      hints[0] = {"#", "Registrar"};
+      hints[0] = {"#", "Enviar"};
       hints[1] = {"*", "Volver"};
       break;
     case Screen::HISTORY:
@@ -277,27 +360,17 @@ void hintsFor(const AppState& state, Hint (&hints)[4]) {
       break;
     case Screen::RECORD: {
       const Record* record = recordById(state.recordId);
-      if (record && record->status == PayStatus::PENDING) {
-        hints[0] = {"#", "Marcar pagado"};
-        hints[1] = {"0", "Cancelar cobro"};
-        hints[2] = {"*", "Volver"};
-      } else {
-        hints[0] = {"*", "Volver"};
+      uint8_t n = 0;
+      if (record && record->status != PayStatus::PAID && record->peyId[0]) {
+        hints[n++] = {"#", "Consultar Pey"};
       }
+      if (record && record->status == PayStatus::PENDING) {
+        hints[n++] = {"1", "Pagado"};
+        hints[n++] = {"0", "Cancelar"};
+      }
+      hints[n] = {"*", "Volver"};
       break;
     }
-    case Screen::CLIENTS:
-      hints[0] = {"1-5", "Elegir"};
-      hints[1] = {"0", "Nuevo"};
-      hints[2] = {"#", "Mas"};
-      hints[3] = {"*", "Volver"};
-      break;
-    case Screen::CLIENT:
-      hints[0] = {"#", "Cobrar con QR"};
-      hints[1] = {"0", "Por telefono"};
-      hints[2] = {"*", "Volver"};
-      break;
-    case Screen::CLIENT_ADD:
     case Screen::GOAL:
       hints[0] = {"#", "Guardar"};
       hints[1] = {"*", "Borrar / volver"};
@@ -307,7 +380,7 @@ void hintsFor(const AppState& state, Hint (&hints)[4]) {
       hints[1] = {"*", "Volver"};
       break;
     case Screen::SETTINGS:
-      hints[0] = {"1-6", "Cambiar"};
+      hints[0] = {"1-7", "Cambiar"};
       hints[1] = {"*", "Volver"};
       break;
     case Screen::INFO:
@@ -410,11 +483,13 @@ void renderQrScreen(const AppState& state) {
     text("QR no disponible", AREA_MID, 160, F_BOLD, C_CORAL, MC_DATUM);
   }
 
+  const String amount =
+      state.amount ? uiMoney(state.amount) : String("Monto libre");
   if (state.settings.demo) {
-    fitted(uiMoney(state.amount), SIDE_X - 28, 21, PANEL_W - 62, C_GOLD);
+    fitted(amount, SIDE_X - 28, 21, PANEL_W - 62, C_GOLD);
     chip(SCREEN_W - 58, 21, 52, "DEMO", C_CORAL, C_DARK);
   } else {
-    fitted(uiMoney(state.amount), SIDE_X, 21, PANEL_W - 6, C_GOLD);
+    fitted(amount, SIDE_X, 21, PANEL_W - 6, C_GOLD);
   }
   card(PANEL_X, PANEL_Y, PANEL_W, 212, C_PANEL, C_EDGE);
   renderBubble();
@@ -433,12 +508,16 @@ void renderQrScreen(const AppState& state) {
   if (state.confirm == Confirm::PAID) {
     card(10, 106, AREA_W - 20, 108, C_PANEL, C_MINT);
     text("Revisa tu banco", AREA_MID, 129, F_TITLE, C_MINT, MC_DATUM);
-    tiny("TamaCoDi no verifica el pago.", AREA_MID, 156, C_TEXT, MC_DATUM);
+    tiny("Pey aun no lo ha confirmado.", AREA_MID, 156, C_TEXT, MC_DATUM);
     text("# = Ya me pagaron", AREA_MID, 186, F_BOLD, C_GOLD, MC_DATUM);
   } else if (state.confirm == Confirm::CANCEL) {
     card(10, 106, AREA_W - 20, 108, C_PANEL, C_CORAL);
-    text("Cancelar cobro?", AREA_MID, 136, F_TITLE, C_CORAL, MC_DATUM);
-    text("* = Si, cancelar", AREA_MID, 182, F_BOLD, C_GOLD, MC_DATUM);
+    text("Cancelar cobro?", AREA_MID, 129, F_TITLE, C_CORAL, MC_DATUM);
+    tiny(state.secondsLeft && state.kind == PayType::QR
+             ? "El QR sigue pagable hasta vencer."
+             : "Pey no permite anularlo.",
+         AREA_MID, 156, C_TEXT, MC_DATUM);
+    text("* = Si, cancelar", AREA_MID, 188, F_BOLD, C_GOLD, MC_DATUM);
   }
 }
 
@@ -474,16 +553,20 @@ void drawIcon(uint8_t index, int16_t x, int16_t y, uint16_t color) {
       canvas->fillRect(x - 1, y - 10, 3, 12, C_TEXT);
       canvas->fillRect(x, y, 10, 3, C_TEXT);
       break;
-    case 3:  // Personas
-      canvas->fillCircle(x - 8, y - 8, 7, color);
-      canvas->fillRoundRect(x - 19, y + 2, 22, 15, 7, color);
-      canvas->fillCircle(x + 10, y - 5, 6, C_TEXT);
-      canvas->fillRoundRect(x + 1, y + 5, 18, 12, 6, C_TEXT);
-      break;
     case 4:  // Barras
       canvas->fillRoundRect(x - 17, y + 2, 9, 15, 2, color);
       canvas->fillRoundRect(x - 4, y - 8, 9, 25, 2, C_TEXT);
       canvas->fillRoundRect(x + 9, y - 18, 9, 35, 2, color);
+      break;
+    case 6:  // Eslabones
+      canvas->drawSmoothRoundRect(x - 18, y - 8, 8, 5, 22, 16, color, C_PANEL);
+      canvas->drawSmoothRoundRect(x - 4, y - 8, 8, 5, 22, 16, C_TEXT, C_PANEL);
+      break;
+    case 7:  // Flechas de ida y vuelta
+      canvas->fillRect(x - 14, y - 9, 22, 5, color);
+      canvas->fillTriangle(x + 7, y - 15, x + 7, y + 1, x + 18, y - 7, color);
+      canvas->fillRect(x - 8, y + 6, 22, 5, C_TEXT);
+      canvas->fillTriangle(x - 7, y, x - 7, y + 16, x - 18, y + 8, C_TEXT);
       break;
     default:  // Engrane
       for (int i = 0; i < 8; ++i) {
@@ -498,20 +581,30 @@ void drawIcon(uint8_t index, int16_t x, int16_t y, uint16_t color) {
 
 // --------------------------------------------------------------- Pantallas
 
+// Siete accesos en dos columnas; el ultimo ocupa todo el ancho.
 void renderHome() {
-  const char* labels[] = {"Cobro QR",  "Por telefono", "Historial",
-                          "Clientes",  "Reportes",     "Ajustes"};
-  const uint16_t colors[] = {C_MINT, C_SKY, C_GOLD,
-                             C_VIOLET, C_ORANGE, C_PINK};
-  for (uint8_t i = 0; i < 6; ++i) {
+  const char* first[] = {"Cobro",    "Por",       "Enlace", "Historial",
+                         "Reportes", "Conciliar", "Ajustes"};
+  const char* second[] = {"QR", "telefono", "de pago", "", "", "", ""};
+  const uint8_t icons[] = {0, 1, 6, 2, 4, 7, 5};
+  const uint16_t colors[] = {C_MINT,   C_SKY, C_CORAL, C_GOLD,
+                             C_ORANGE, C_SKY, C_PINK};
+  for (uint8_t i = 0; i < 7; ++i) {
+    const bool wide = i == 6;
     const int16_t x = CONTENT_X + (i % 2) * 145;
-    const int16_t y = CONTENT_Y + (i / 2) * 85;
-    card(x, y, 139, 79, C_PANEL, C_EDGE);
-    canvas->fillRoundRect(x + 24, y + 75, 91, 4, 2, colors[i]);
-    canvas->fillCircle(x + 18, y + 18, 11, colors[i]);
-    text(String(i + 1), x + 18, y + 18, F_BOLD, C_DARK, MC_DATUM);
-    drawIcon(i, x + 74, y + 30, colors[i]);
-    text(labels[i], x + 69, y + 62, F_BOLD, C_TEXT, MC_DATUM);
+    const int16_t y = CONTENT_Y + (i / 2) * 64;
+    const int16_t offset = wide ? 72 : 0;  // centra el contenido
+    card(x, y, wide ? CONTENT_W : 139, 58, C_PANEL, C_EDGE);
+    canvas->fillRoundRect(x + 2, y + 24, 4, 28, 2, colors[i]);
+    drawIcon(icons[i], x + offset + 36, y + 31, colors[i]);
+    canvas->fillCircle(x + 10, y + 10, 8, colors[i]);
+    tiny(String(i + 1), x + 10, y + 11, C_DARK, MC_DATUM);
+    if (second[i][0]) {
+      text(first[i], x + 59, y + 20, F_BOLD, C_TEXT);
+      text(second[i], x + 59, y + 40, F_BOLD, C_TEXT);
+    } else {
+      text(first[i], x + offset + 59, y + 29, F_BOLD, C_TEXT);
+    }
   }
 }
 
@@ -520,10 +613,16 @@ void renderAmountEntry(const AppState& state) {
        accentFor(state.screen));
   fitted(uiMoney(state.amount), MID_X, 116, CONTENT_W - 40,
          state.amount ? C_GOLD : C_MUTED);
-  const char* label = state.screen == Screen::QR_AMOUNT ? "#  Generar QR"
-                      : state.screen == Screen::GOAL    ? "#  Guardar meta"
-                                                        : "#  Siguiente";
-  button(198, label, state.amount > 0, accentFor(state.screen));
+  const bool qr = state.screen == Screen::QR_AMOUNT;
+  const char* label = qr && state.kind == PayType::LINK ? "#  Crear enlace"
+                      : qr && !state.amount            ? "#  Monto libre"
+                      : qr                             ? "#  Generar QR"
+                      : state.screen == Screen::GOAL   ? "#  Guardar meta"
+                                                       : "#  Siguiente";
+  // Un QR admite monto libre: lo escribe quien paga.
+  const bool enabled =
+      state.amount > 0 || (qr && state.kind == PayType::QR);
+  button(198, label, enabled, accentFor(state.screen));
 }
 
 void renderPhoneEntry(const AppState& state) {
@@ -536,8 +635,7 @@ void renderPhoneEntry(const AppState& state) {
     canvas->fillCircle(MID_X - 90 + i * 20, 176, 5,
                        i < length ? accentFor(state.screen) : C_EDGE);
   }
-  button(204,
-         state.screen == Screen::CLIENT_ADD ? "#  Guardar" : "#  Siguiente",
+  button(204, "#  Siguiente",
          length == PHONE_DIGITS, accentFor(state.screen));
 }
 
@@ -545,12 +643,13 @@ void renderEntryScreen(const AppState& state) {
   switch (state.screen) {
     case Screen::QR_AMOUNT:
       text("Monto a cobrar", MID_X, 62, F_BOLD, C_MUTED, MC_DATUM);
-      tiny(state.contact[0] ? "Cliente: " + String(state.contact)
-                            : String("Cobro sin cliente"),
-           MID_X, 172, C_TEXT, MC_DATUM);
+      tiny(state.kind == PayType::LINK
+               ? String("El enlace no vence")
+               : "Vigencia: " + String(state.settings.validMinutes) + " min",
+           MID_X, 252, C_MUTED, MC_DATUM);
       tiny(state.settings.demo ? "MODO DEMO: no es un cobro real"
-                               : "Cobro real con Pey / CoDi",
-           MID_X, 262, state.settings.demo ? C_CORAL : C_MUTED, MC_DATUM);
+                               : "Cobro real por gateway LoRa",
+           MID_X, 272, state.settings.demo ? C_CORAL : C_MUTED, MC_DATUM);
       renderAmountEntry(state);
       break;
     case Screen::PHONE_AMOUNT:
@@ -565,15 +664,9 @@ void renderEntryScreen(const AppState& state) {
            MC_DATUM);
       renderAmountEntry(state);
       break;
-    case Screen::PHONE_NUMBER:
+    default:
       text("Numero a 10 digitos", MID_X, 66, F_BOLD, C_MUTED, MC_DATUM);
       renderPhoneEntry(state);
-      break;
-    default:
-      text("Telefono del cliente", MID_X, 66, F_BOLD, C_MUTED, MC_DATUM);
-      renderPhoneEntry(state);
-      tiny("El nombre se edita en clientes.csv", MID_X, 266, C_MUTED,
-           MC_DATUM);
       break;
   }
 }
@@ -581,25 +674,31 @@ void renderEntryScreen(const AppState& state) {
 void renderSuccessAmount(const AppState& state, float progress) {
   canvas->fillRect(CONTENT_X + 10, 100, CONTENT_W - 20, 52, C_PANEL);
   const uint32_t shown = state.lastCents * constrain(progress, 0.0f, 1.0f);
-  fitted(uiMoney(shown), MID_X, 126, CONTENT_W - 30, C_GOLD);
+  fitted(state.lastCents ? uiMoney(shown) : String("Monto libre"), MID_X, 126,
+         CONTENT_W - 30, C_GOLD);
 }
 
 void renderSuccess(const AppState& state) {
   const char* title = state.lastStatus == PayStatus::PAID      ? "COBRADO!"
                       : state.lastStatus == PayStatus::PENDING ? "PENDIENTE"
+                      : state.lastStatus == PayStatus::EXPIRED ? "VENCIDO"
                                                                : "CANCELADO";
   fitted(title, MID_X, 74, CONTENT_W - 30, statusColor(state.lastStatus));
   renderSuccessAmount(state, 1);
   tiny(state.lastSaved ? "Guardado en la microSD"
                        : "NO se guardo: revisa la microSD",
        MID_X, 166, state.lastSaved ? C_MUTED : C_CORAL, MC_DATUM);
-  const Record* last = recordCount() ? &recordNewest(0) : nullptr;
-  if (last && last->type == PayType::PHONE &&
-      state.lastStatus == PayStatus::PENDING) {
-    tiny("La solicitud aun no se envia sola.", MID_X, 186, C_GOLD, MC_DATUM);
-  } else if (state.settings.demo) {
-    tiny("Cobro de demostracion", MID_X, 186, C_CORAL, MC_DATUM);
+  const char* note = "";
+  if (state.lastStatus == PayStatus::PAID) {
+    note = state.lastConfirmed ? "Confirmado por Pey" : "Marcado a mano";
+  } else if (state.lastStatus == PayStatus::PENDING) {
+    note = "Revisalo en Historial o Conciliar";
+  } else if (state.lastStatus == PayStatus::CANCELED) {
+    note = "En Pey aun puede pagarse";
   }
+  if (state.settings.demo) note = "Cobro de demostracion";
+  tiny(note, MID_X, 186,
+       state.lastConfirmed && !state.settings.demo ? C_MINT : C_GOLD, MC_DATUM);
   tiny("Meta de hoy", CONTENT_X + 18, 220, C_MUTED);
   tiny(String(static_cast<int>(goalRatio(state) * 100)) + "%",
        CONTENT_X + CONTENT_W - 18, 220, C_TEXT, MR_DATUM);
@@ -613,12 +712,63 @@ void renderPhoneConfirm(const AppState& state) {
   text("Solicitud de cobro", MID_X, 66, F_BOLD, C_MUTED, MC_DATUM);
   fitted(uiMoney(state.amount), MID_X, 112, CONTENT_W - 30, C_GOLD);
   text(phoneText(state.phone, false), MID_X, 154, F_TITLE, C_TEXT, MC_DATUM);
-  if (strcmp(state.contact, state.phone) != 0 && state.contact[0]) {
-    tiny(state.contact, MID_X, 178, C_MUTED, MC_DATUM);
+  button(194, "#  Enviar solicitud", true, C_SKY);
+  tiny("Llegara al celular por CoDi.", MID_X, 252, C_TEXT, MC_DATUM);
+  tiny("Vigencia: " +
+           String(max<int>(6, state.settings.validMinutes)) + " min",
+       MID_X, 272, C_MUTED, MC_DATUM);
+}
+
+// Tiempo restante del cobro por telefono.
+void renderCountdown(const AppState& state) {
+  canvas->fillRect(CONTENT_X + 10, 244, CONTENT_W - 20, 44, C_PANEL);
+  tiny(state.secondsLeft ? "Vence en " + clockText(state.secondsLeft)
+                         : String("Revisando..."),
+       MID_X, 255, C_TEXT, MC_DATUM);
+  tiny("Se consulta sola cada pocos segundos", MID_X, 276, C_MUTED, MC_DATUM);
+}
+
+void renderPhoneWait(const AppState& state) {
+  text("Solicitud enviada", MID_X, 66, F_TITLE, C_SKY, MC_DATUM);
+  fitted(uiMoney(state.amount), MID_X, 108, CONTENT_W - 30, C_GOLD);
+  text(phoneText(state.phone, false), MID_X, 146, F_BOLD, C_TEXT, MC_DATUM);
+  tiny("Pide al cliente aprobarla", MID_X, 172, C_MUTED, MC_DATUM);
+  renderCountdown(state);
+  if (state.confirm == Confirm::CANCEL) {
+    card(CONTENT_X + 10, 184, CONTENT_W - 20, 56, C_DARK, C_CORAL);
+    tiny("Pey no permite retirarla.", MID_X, 199, C_TEXT, MC_DATUM);
+    text("0 = Marcar cancelada", MID_X, 222, F_BOLD, C_GOLD, MC_DATUM);
   }
-  button(194, "#  Registrar", true, C_SKY);
-  tiny("Se guarda como pendiente.", MID_X, 252, C_GOLD, MC_DATUM);
-  tiny("TamaCoDi aun no la envia.", MID_X, 270, C_GOLD, MC_DATUM);
+}
+
+void renderSync(const AppState& state) {
+  text("Datos de Pey", MID_X, 66, F_TITLE, C_SKY, MC_DATUM);
+  if (state.settings.demo) {
+    tiny("MODO DEMO: sin datos reales", MID_X, 92, C_CORAL, MC_DATUM);
+  }
+  if (state.syncBusy) {
+    tiny(qrProgress(), MID_X, 262, C_MUTED, MC_DATUM);
+    return;
+  }
+  if (!state.syncOk) {
+    text("No se pudo", MID_X, 140, F_TITLE, C_CORAL, MC_DATUM);
+    tiny(state.syncError, MID_X, 172, C_TEXT, MC_DATUM);
+    tiny("# para intentar de nuevo", MID_X, 200, C_MUTED, MC_DATUM);
+    return;
+  }
+  const char* labels[] = {"Pendientes ya pagados", "Pagos nuevos",
+                          "Cobros de hoy en Pey"};
+  const uint32_t values[] = {state.syncSettled, state.syncAdded,
+                             state.syncTodayCount};
+  for (int i = 0; i < 3; ++i) {
+    const int16_t y = 118 + i * 32;
+    tiny(labels[i], CONTENT_X + 20, y, C_MUTED);
+    tiny(String(values[i]), CONTENT_X + CONTENT_W - 20, y, C_TEXT, MR_DATUM);
+    canvas->drawFastHLine(CONTENT_X + 20, y + 15, CONTENT_W - 40, C_EDGE);
+  }
+  card(CONTENT_X + 18, 216, CONTENT_W - 36, 56, C_DARK, C_GOLD);
+  tiny("Hoy segun Pey", MID_X, 231, C_MUTED, MC_DATUM);
+  text(uiMoney(state.syncTodayCents), MID_X, 255, F_TITLE, C_GOLD, MC_DATUM);
 }
 
 void emptyList(const char* title, const char* detail) {
@@ -640,14 +790,12 @@ void renderHistory(const AppState& state) {
     card(CONTENT_X, y, CONTENT_W, 47, C_PANEL, C_EDGE);
     canvas->fillCircle(CONTENT_X + 18, y + 23, 11, C_GOLD);
     text(String(i + 1), CONTENT_X + 18, y + 23, F_BOLD, C_DARK, MC_DATUM);
-    text(uiMoney(record.cents), CONTENT_X + 38, y + 15, F_BOLD, C_TEXT);
+    text(record.cents ? uiMoney(record.cents) : String("Libre"),
+         CONTENT_X + 38, y + 15, F_BOLD, C_TEXT);
     String detail = String(payTypeName(record.type)) + "  " +
                     dateText(record.epoch);
     tiny(detail, CONTENT_X + 38, y + 34, C_MUTED);
-    const char* status = record.status == PayStatus::PAID      ? "Pagado"
-                         : record.status == PayStatus::PENDING ? "Pendiente"
-                                                               : "Cancelado";
-    chip(CONTENT_X + CONTENT_W - 82, y + 15, 74, status,
+    chip(CONTENT_X + CONTENT_W - 82, y + 15, 74, statusLabel(record.status),
          statusColor(record.status), C_DARK);
     if (!record.saved) {
       tiny("sin guardar", CONTENT_X + CONTENT_W - 10, y + 34, C_CORAL,
@@ -662,63 +810,27 @@ void renderRecord(const AppState& state) {
     text("No encontrado", MID_X, 166, F_TITLE, C_CORAL, MC_DATUM);
     return;
   }
-  fitted(uiMoney(record->cents), MID_X, 84, CONTENT_W - 30, C_GOLD);
+  fitted(record->cents ? uiMoney(record->cents) : String("Monto libre"), MID_X,
+         84, CONTENT_W - 30, C_GOLD);
   chip(MID_X - 55, 124, 110, payStatusName(record->status),
        statusColor(record->status), C_DARK);
-  const char* labels[] = {"Tipo", "Fecha", "Cliente", "Guardado"};
+  const char* labels[] = {"Tipo", "Fecha", "Telefono", "Pey", "Guardado"};
   const String values[] = {
-      record->type == PayType::PHONE ? "Por telefono" : "Codigo QR",
+      typeLabel(record->type),
       dateText(record->epoch),
-      record->contact[0] ? String(record->contact) : String("-"),
+      record->type == PayType::PHONE && record->contact[0]
+          ? phoneText(record->contact, false)
+          : String("-"),
+      record->txId[0]    ? String("Pago confirmado")
+      : record->peyId[0] ? String("Sin confirmar")
+                         : String("Sin identificador"),
       record->saved ? "En microSD" : "Solo en memoria"};
-  for (int i = 0; i < 4; ++i) {
-    const int16_t y = 160 + i * 30;
+  for (int i = 0; i < 5; ++i) {
+    const int16_t y = 152 + i * 28;
     tiny(labels[i], CONTENT_X + 20, y, C_MUTED);
     tiny(values[i], CONTENT_X + CONTENT_W - 20, y, C_TEXT, MR_DATUM);
-    canvas->drawFastHLine(CONTENT_X + 20, y + 14, CONTENT_W - 40, C_EDGE);
+    canvas->drawFastHLine(CONTENT_X + 20, y + 13, CONTENT_W - 40, C_EDGE);
   }
-}
-
-void renderClients(const AppState& state) {
-  if (!clientCount()) {
-    emptyList("Sin clientes", "Pulsa 0 para agregar uno");
-    return;
-  }
-  const uint16_t colors[] = {C_VIOLET, C_SKY, C_PINK, C_ORANGE, C_MINT};
-  for (uint8_t i = 0; i < ROWS_PER_PAGE; ++i) {
-    const size_t index = state.page * ROWS_PER_PAGE + i;
-    if (index >= clientCount()) break;
-    const Contact& client = clientAt(index);
-    const int16_t y = CONTENT_Y + i * 50;
-    card(CONTENT_X, y, CONTENT_W, 47, C_PANEL, C_EDGE);
-    canvas->fillCircle(CONTENT_X + 24, y + 23, 16, colors[index % 5]);
-    text(String(i + 1), CONTENT_X + 24, y + 23, F_BOLD, C_DARK, MC_DATUM);
-    text(client.name, CONTENT_X + 50, y + 15, F_BOLD, C_TEXT);
-    tiny(phoneText(client.phone, false), CONTENT_X + 50, y + 34, C_MUTED);
-  }
-}
-
-void renderClient(const AppState& state) {
-  if (state.clientIndex >= clientCount()) return;
-  const Contact& client = clientAt(state.clientIndex);
-  canvas->fillCircle(MID_X, 84, 30, C_VIOLET);
-  text(String(client.name[0]), MID_X, 84, F_BIG, C_DARK, MC_DATUM);
-  fitted(client.name, MID_X, 138, CONTENT_W - 30, C_TEXT);
-  text(phoneText(client.phone, false), MID_X, 172, F_BOLD, C_MUTED, MC_DATUM);
-
-  uint32_t count = 0;
-  uint64_t total = 0;
-  for (size_t i = 0; i < recordCount(); ++i) {
-    const Record& record = recordNewest(i);
-    if (record.status == PayStatus::PAID &&
-        strcmp(record.contact, client.name) == 0) {
-      ++count;
-      total += record.cents;
-    }
-  }
-  card(CONTENT_X + 24, 198, CONTENT_W - 48, 72, C_DARK, C_EDGE);
-  text(uiMoney(total), MID_X, 224, F_TITLE, C_GOLD, MC_DATUM);
-  tiny(String(count) + " cobros pagados", MID_X, 252, C_MUTED, MC_DATUM);
 }
 
 String compactMoney(uint64_t cents) {
@@ -790,15 +902,18 @@ void renderReports(const AppState& state) {
   tiny(String(summary.paidCount) + " cobros pagados", MID_X, 138, C_TEXT,
        MC_DATUM);
 
-  const uint32_t paid = summary.qrPaid + summary.phonePaid;
-  bar(CONTENT_X + 18, 164, CONTENT_W - 36, 18, paid ? 1 : 0, C_SKY);
+  const uint32_t paid = summary.qrPaid + summary.phonePaid + summary.linkPaid;
+  bar(CONTENT_X + 18, 164, CONTENT_W - 36, 18, paid ? 1 : 0, C_CORAL);
   if (paid) {
+    bar(CONTENT_X + 18, 164, CONTENT_W - 36, 18,
+        static_cast<float>(summary.qrPaid + summary.phonePaid) / paid, C_SKY);
     bar(CONTENT_X + 18, 164, CONTENT_W - 36, 18,
         static_cast<float>(summary.qrPaid) / paid, C_MINT);
   }
   tiny("QR " + String(summary.qrPaid), CONTENT_X + 18, 198, C_MINT);
-  tiny("Telefono " + String(summary.phonePaid), CONTENT_X + CONTENT_W - 18,
-       198, C_SKY, MR_DATUM);
+  tiny("Tel " + String(summary.phonePaid), MID_X, 198, C_SKY, MC_DATUM);
+  tiny("Enlace " + String(summary.linkPaid), CONTENT_X + CONTENT_W - 18, 198,
+       C_CORAL, MR_DATUM);
 
   card(CONTENT_X + 18, 218, CONTENT_W - 36, 56, C_DARK, C_GOLD);
   tiny(String(summary.pendingCount) + " pendientes", MID_X, 234, C_MUTED,
@@ -808,38 +923,39 @@ void renderReports(const AppState& state) {
 
 void renderSettings(const AppState& state) {
   const char* labels[] = {"Modo demo",       "Meta del dia",
-                          "Reconectar Wi-Fi", "Revisar microSD",
-                          "Informacion",      "Borrar datos demo"};
-  const WifiState wifi = netState();
+                          "Probar gateway",  "Revisar microSD",
+                          "Informacion",     "Borrar datos demo",
+                          "Vigencia cobros"};
   const String values[] = {
       state.settings.demo ? "SI" : "NO",
       uiMoney(state.settings.goalCents),
-      wifi == WifiState::CONNECTED    ? "Conectado"
-      : wifi == WifiState::CONNECTING ? "Buscando"
-                                      : "Sin datos",
+      linkText(),
       storageReady() ? "OK" : "No hay",
       ">",
-      state.confirm == Confirm::CLEAR_DEMO ? "6 = Si" : ""};
-  for (int i = 0; i < 6; ++i) {
-    const int16_t y = CONTENT_Y + i * 42;
+      state.confirm == Confirm::CLEAR_DEMO ? "6 = Si" : "",
+      String(state.settings.validMinutes) + " min"};
+  for (int i = 0; i < SETTINGS_ROWS; ++i) {
+    const int16_t y = CONTENT_Y + i * 36;
     const bool asking = i == 5 && state.confirm == Confirm::CLEAR_DEMO;
-    card(CONTENT_X, y, CONTENT_W, 39, C_PANEL, asking ? C_CORAL : C_EDGE);
-    canvas->fillCircle(CONTENT_X + 18, y + 19, 11, C_PINK);
-    text(String(i + 1), CONTENT_X + 18, y + 19, F_BOLD, C_DARK, MC_DATUM);
-    text(labels[i], CONTENT_X + 38, y + 19, F_SMALL, C_TEXT);
-    tiny(values[i], CONTENT_X + CONTENT_W - 10, y + 20,
+    card(CONTENT_X, y, CONTENT_W, 33, C_PANEL, asking ? C_CORAL : C_EDGE);
+    canvas->fillCircle(CONTENT_X + 18, y + 16, 11, C_PINK);
+    text(String(i + 1), CONTENT_X + 18, y + 16, F_BOLD, C_DARK, MC_DATUM);
+    text(labels[i], CONTENT_X + 38, y + 16, F_SMALL, C_TEXT);
+    tiny(values[i], CONTENT_X + CONTENT_W - 10, y + 17,
          asking ? C_CORAL : C_GOLD, MR_DATUM);
   }
 }
 
 void renderInfo() {
   const time_t now = time(nullptr);
-  const char* labels[] = {"Wi-Fi", "IP",    "Token Pey", "microSD",
-                          "Hora",  "RAM",   "PSRAM"};
+  const char* labels[] = {"Gateway", "Senal", "Contacto", "microSD",
+                          "Hora",    "RAM",   "PSRAM"};
+  const int32_t seconds = netSecondsSinceReply();
   const String values[] = {
-      netState() == WifiState::CONNECTED ? "Conectado" : "Sin conexion",
-      netIp(),
-      peyConfigured() ? "Configurado" : "Falta",
+      String(linkText()),
+      seconds < 0 ? String("-")
+                  : String(netRssi()) + " dBm / " + String(netSnr()) + " dB",
+      seconds < 0 ? String("Nunca") : "hace " + String(seconds) + " s",
       storageReady() ? String(storageSizeMb()) + " MB" : String("No hay"),
       timeKnown() ? dateText(now) : String("Sin sincronizar"),
       String(ESP.getFreeHeap() / 1024) + " KB libres",
@@ -853,10 +969,14 @@ void renderInfo() {
 }
 
 void renderWait(const AppState& state) {
-  text("Preparando tu QR", MID_X, 72, F_TITLE, C_TEXT, MC_DATUM);
-  fitted(uiMoney(state.amount), MID_X, 238, CONTENT_W - 30, C_GOLD);
-  tiny(state.settings.demo ? "QR de demostracion" : "Esperando a Pey...",
-       MID_X, 276, C_MUTED, MC_DATUM);
+  const char* title = state.kind == PayType::PHONE  ? "Enviando solicitud"
+                      : state.kind == PayType::LINK ? "Creando enlace"
+                                                    : "Preparando tu QR";
+  text(title, MID_X, 72, F_TITLE, C_TEXT, MC_DATUM);
+  fitted(state.amount ? uiMoney(state.amount) : String("Monto libre"), MID_X,
+         238, CONTENT_W - 30, C_GOLD);
+  tiny(state.settings.demo ? "Cobro de demostracion" : qrProgress(), MID_X,
+       276, C_MUTED, MC_DATUM);
 }
 
 void renderContent(const AppState& state) {
@@ -867,9 +987,6 @@ void renderContent(const AppState& state) {
       return;
     case Screen::HISTORY:
       renderHistory(state);
-      return;
-    case Screen::CLIENTS:
-      renderClients(state);
       return;
     case Screen::SETTINGS:
       renderSettings(state);
@@ -882,7 +999,6 @@ void renderContent(const AppState& state) {
     case Screen::QR_AMOUNT:
     case Screen::PHONE_NUMBER:
     case Screen::PHONE_AMOUNT:
-    case Screen::CLIENT_ADD:
     case Screen::GOAL:
       renderEntryScreen(state);
       break;
@@ -898,14 +1014,17 @@ void renderContent(const AppState& state) {
     case Screen::RECORD:
       renderRecord(state);
       break;
-    case Screen::CLIENT:
-      renderClient(state);
-      break;
     case Screen::REPORTS:
       renderReports(state);
       break;
     case Screen::INFO:
       renderInfo();
+      break;
+    case Screen::PHONE_WAIT:
+      renderPhoneWait(state);
+      break;
+    case Screen::SYNC:
+      renderSync(state);
       break;
     default:
       break;
@@ -960,8 +1079,7 @@ void uiDrawContent(const AppState& state) {
 }
 
 void uiDrawEntry(const AppState& state) {
-  const bool phone = state.screen == Screen::PHONE_NUMBER ||
-                     state.screen == Screen::CLIENT_ADD;
+  const bool phone = state.screen == Screen::PHONE_NUMBER;
   if (phone) {
     renderPhoneEntry(state);
     flushArea(CONTENT_X + 10, 90, CONTENT_W - 20, 156);
@@ -995,7 +1113,8 @@ void uiAnimate(const AppState& state, uint32_t now, uint32_t screenAge) {
   static uint32_t last = 0;
   if (now - last < 90) return;
 
-  if (state.screen == Screen::QR_WAIT) {
+  const bool syncing = state.screen == Screen::SYNC && state.syncBusy;
+  if (state.screen == Screen::QR_WAIT || syncing) {
     last = now;
     canvas->fillRect(MID_X - 60, 100, 120, 120, C_PANEL);
     const int active = (now / 110) % 10;
@@ -1008,6 +1127,20 @@ void uiAnimate(const AppState& state, uint32_t now, uint32_t screenAge) {
     }
     text("$", MID_X, 161, F_BIG, C_GOLD, MC_DATUM);
     flushArea(MID_X - 60, 100, 120, 120);
+    if (!state.settings.demo) {
+      // Avance de la transferencia por LoRa.
+      const int16_t y = syncing ? 262 : 276;
+      canvas->fillRect(CONTENT_X + 10, y - 10, CONTENT_W - 20, 20, C_PANEL);
+      tiny(qrProgress(), MID_X, y, C_MUTED, MC_DATUM);
+      flushArea(CONTENT_X + 10, y - 10, CONTENT_W - 20, 20);
+    }
+  } else if (state.screen == Screen::PHONE_WAIT &&
+             state.confirm == Confirm::NONE) {
+    static uint32_t shown = UINT32_MAX;
+    if (shown == state.secondsLeft) return;
+    shown = state.secondsLeft;
+    renderCountdown(state);
+    flushArea(CONTENT_X + 10, 244, CONTENT_W - 20, 44);
   } else if (state.screen == Screen::SUCCESS &&
              state.lastStatus == PayStatus::PAID && screenAge < 900) {
     last = now;

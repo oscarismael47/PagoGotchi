@@ -1,8 +1,10 @@
 // TamaCoDi: mascota virtual para gestionar cobros.
 // Heltec WiFi LoRa 32 V4 + TFT ILI9488 + teclado matricial + microSD.
+// Los cobros se piden por LoRa a tamacodi_gateway; no usa Wi-Fi.
 #include <TFT_eSPI.h>
 
 #include "app.h"
+#include "charges.h"
 #include "config.h"
 #include "keypad.h"
 #include "payments.h"
@@ -24,7 +26,6 @@
 constexpr uint32_t SATIETY_STEP_MS = 20000;
 constexpr uint8_t SATIETY_PER_PAYMENT = 35;
 constexpr uint8_t HUNGRY_BELOW = 25;
-constexpr uint32_t DEMO_WAIT_MS = 1800;
 constexpr uint32_t CONFIRM_TIMEOUT_MS = 8000;
 constexpr uint32_t SUCCESS_TIMEOUT_MS = 20000;
 constexpr uint32_t CHATTER_MS = 8000;
@@ -41,7 +42,7 @@ uint32_t confirmSince = 0;
 uint32_t bubbleUntil = 0;
 uint32_t lastChatter = 0;
 uint8_t chatterIndex = 0;
-WifiState shownWifi = WifiState::NOT_CONFIGURED;
+LinkStatus shownLink = LinkStatus::STARTING;
 bool shownSd = false;
 bool shownTime = false;
 uint32_t petFrameMs = 0;  // diagnostico de la animacion
@@ -49,20 +50,48 @@ uint16_t petFrames = 0;
 uint16_t petFps = 0;
 uint32_t fpsSince = 0;
 
+// Cobro en pantalla que se esta vigilando.
+struct {
+  uint32_t startedAt;
+  uint32_t seconds;  // vigencia; 0 = sin vencimiento
+  uint32_t nextCheck;
+  bool finalCheck;  // ultima consulta tras vencer
+} watch = {};
+
 // ------------------------------------------------------------ Utilidades
 
 bool isHungry() { return state.satiety < HUNGRY_BELOW; }
+
+bool watching() {
+  return state.screen == Screen::QR_SHOW || state.screen == Screen::PHONE_WAIT;
+}
+
+String clockLine() {
+  char out[32];
+  if (!watch.seconds) {
+    strlcpy(out, "Esperando el pago", sizeof(out));
+  } else {
+    snprintf(out, sizeof(out), "Esperando pago %lu:%02lu",
+             static_cast<unsigned long>(state.secondsLeft / 60),
+             static_cast<unsigned long>(state.secondsLeft % 60));
+  }
+  return out;
+}
 
 const char* defaultLine() {
   switch (state.screen) {
     case Screen::QR_AMOUNT:
       return "Cuanto vamos a cobrar?";
     case Screen::QR_WAIT:
-      return "Buscando tu QR...";
-    case Screen::QR_SHOW:
-      return "Muestrale el QR a tu cliente";
+      return "Un momento...";
+    case Screen::QR_SHOW: {
+      static String line;
+      line = clockLine();
+      return line.c_str();
+    }
     case Screen::SUCCESS:
       if (state.lastStatus == PayStatus::PAID) return "Nam nam! Rico cobro";
+      if (state.lastStatus == PayStatus::EXPIRED) return "Se acabo el tiempo";
       return state.lastStatus == PayStatus::PENDING
                  ? "Lo apunto como pendiente"
                  : "Sera la proxima";
@@ -72,14 +101,11 @@ const char* defaultLine() {
       return "Y cuanto es?";
     case Screen::PHONE_CONFIRM:
       return "Esta todo bien?";
+    case Screen::PHONE_WAIT:
+      return "Esperando su respuesta";
     case Screen::HISTORY:
     case Screen::RECORD:
       return "Aqui lo tengo anotado";
-    case Screen::CLIENTS:
-    case Screen::CLIENT:
-      return "Tus clientes!";
-    case Screen::CLIENT_ADD:
-      return "Un nuevo amigo!";
     case Screen::REPORTS:
       return "Mira como vamos!";
     case Screen::SETTINGS:
@@ -87,6 +113,8 @@ const char* defaultLine() {
       return "Ajustemos tuercas";
     case Screen::GOAL:
       return "Apunta alto!";
+    case Screen::SYNC:
+      return "Cuadrando cuentas";
     default:
       return isHungry() ? "Tengo hambre, cobramos?"
                         : "Hola! Que cobramos?";
@@ -106,6 +134,7 @@ Activity activityFor(Screen screen) {
     case Screen::GOAL:
       return Activity::CALC;
     case Screen::QR_WAIT:
+    case Screen::SYNC:
       return Activity::SEARCH;
     case Screen::QR_SHOW:
       return Activity::SIGN;
@@ -114,14 +143,11 @@ Activity activityFor(Screen screen) {
                                                  : Activity::IDLE;
     case Screen::PHONE_NUMBER:
     case Screen::PHONE_CONFIRM:
+    case Screen::PHONE_WAIT:
       return Activity::PHONE;
     case Screen::HISTORY:
     case Screen::RECORD:
       return Activity::READ;
-    case Screen::CLIENTS:
-    case Screen::CLIENT:
-    case Screen::CLIENT_ADD:
-      return Activity::WAVE;
     case Screen::REPORTS:
       return Activity::CHART;
     case Screen::SETTINGS:
@@ -160,87 +186,116 @@ void fail(const char* message) {
   say(message, 3500);
 }
 
-// --------------------------------------------------------------- Cobros
-
-void startQrCharge(const char* contact) {
-  state.amount = 0;
-  strlcpy(state.contact, contact, sizeof(state.contact));
-  go(Screen::QR_AMOUNT);
-}
-
-void generateQr() {
-  if (state.amount == 0) {
-    fail("Pon un monto primero");
-    return;
-  }
-  if (!state.settings.demo) {
-    const QrError error = peyStart(state.amount);
-    if (error != QrError::NONE) {
-      fail(qrErrorText(error));
-      return;
-    }
-  }
-  go(Screen::QR_WAIT);
-}
-
-void finishCharge(PayType type, PayStatus status) {
-  const uint8_t levelBefore = petLevel(state.summary.xp);
-  Record record = {};
-  record.cents = state.amount;
-  record.type = type;
-  record.status = status;
-  strlcpy(record.contact, state.contact, sizeof(record.contact));
-  state.lastSaved = recordAdd(record);
-  state.lastCents = state.amount;
-  state.lastStatus = status;
-  refreshSummary();
-  if (status == PayStatus::PAID) {
-    state.satiety = min(100, state.satiety + SATIETY_PER_PAYMENT);
-  }
+// Reaccion de Codi a un cobro pagado.
+void feed(uint8_t levelBefore) {
+  state.satiety = min(100, state.satiety + SATIETY_PER_PAYMENT);
   petSetHungry(isHungry());
-  go(Screen::SUCCESS);
-
-  if (status == PayStatus::PAID) petReact(Reaction::FEED);
+  uiDrawStats(state);
+  petReact(Reaction::FEED);
   const uint8_t level = petLevel(state.summary.xp);
-  if (!state.lastSaved) {
-    say("Ojo! No pude guardarlo", 6000);
-  } else if (level > levelBefore) {
+  if (level > levelBefore) {
     say("Subi a nivel " + String(level) + "!", 6000);
-  } else if (status == PayStatus::PAID &&
-             state.summary.todayCents >= state.settings.goalCents) {
+  } else if (state.summary.todayCents >= state.settings.goalCents) {
     say("Meta del dia cumplida!", 6000);
   }
 }
 
-void settlePending(PayStatus status) {
+// --------------------------------------------------------------- Cobros
+
+void startAmount(PayType kind) {
+  state.kind = kind;
+  state.amount = 0;
+  go(Screen::QR_AMOUNT);
+}
+
+void createCharge() {
+  const QrError error =
+      chargeCreate(state.kind, state.amount, state.phone, state.settings);
+  if (error != QrError::NONE) {
+    fail(qrErrorText(error));
+    return;
+  }
+  go(Screen::QR_WAIT);
+}
+
+void backFromWait() {
+  go(state.kind == PayType::PHONE ? Screen::PHONE_CONFIRM
+                                  : Screen::QR_AMOUNT);
+}
+
+// Muestra el resultado del cobro en curso.
+void showResult(PayStatus status, uint32_t cents, bool saved,
+                bool confirmed, uint8_t levelBefore) {
+  chargesCancel();
+  state.lastStatus = status;
+  state.lastCents = cents;
+  state.lastSaved = saved;
+  state.lastConfirmed = confirmed;
+  refreshSummary();
+  go(Screen::SUCCESS);
+  if (status == PayStatus::PAID) feed(levelBefore);
+  if (!saved) say("Ojo! No pude guardarlo", 6000);
+}
+
+// Decision de la persona sobre el cobro en pantalla.
+void finishCharge(PayStatus status) {
+  const uint8_t levelBefore = petLevel(state.summary.xp);
+  bool saved = true;
+  if (status == PayStatus::PENDING) {
+    const Record* record = recordById(state.recordId);
+    saved = record && record->saved;
+  } else {
+    saved = recordSetStatus(state.recordId, status);
+  }
+  showResult(status, state.amount, saved, false, levelBefore);
+}
+
+void startWatching() {
+  const Record* record = recordById(state.recordId);
+  watch = {};
+  watch.startedAt = millis();
+  if (record && record->type != PayType::LINK) {
+    uint32_t minutes = state.settings.validMinutes;
+    if (record->type == PayType::PHONE) minutes = max<uint32_t>(minutes, 6);
+    watch.seconds = minutes * 60;
+  }
+  watch.nextCheck = millis() + CHECK_EVERY_MS;
+  state.secondsLeft = watch.seconds;
+}
+
+// Cobros de la pantalla de detalle.
+void settleFromRecord(PayStatus status) {
   const Record* record = recordById(state.recordId);
   if (!record || record->status != PayStatus::PENDING) return;
   const uint8_t levelBefore = petLevel(state.summary.xp);
-  if (!recordSetStatus(state.recordId, status)) {
-    fail("No pude guardar");
-    return;
-  }
+  chargesCancel();
+  const bool saved = recordSetStatus(state.recordId, status);
   refreshSummary();
   redraw();
   if (status == PayStatus::PAID) {
-    state.satiety = min(100, state.satiety + SATIETY_PER_PAYMENT);
-    petSetHungry(isHungry());
-    uiDrawStats(state);
-    petReact(Reaction::FEED);
-    const uint8_t level = petLevel(state.summary.xp);
-    if (level > levelBefore) {
-      say("Subi a nivel " + String(level) + "!", 6000);
-    } else {
-      say("Por fin! Nam nam", 4000);
-    }
+    say("Anotado como pagado");
+    feed(levelBefore);
   } else {
     say("Cobro cancelado");
   }
+  if (!saved) fail("No pude guardar");
+}
+
+void startSync() {
+  state.syncBusy = true;
+  state.syncOk = false;
+  const QrError error = chargeSync(state.settings);
+  if (error != QrError::NONE) {
+    state.syncBusy = false;
+    strlcpy(state.syncError, qrErrorText(error), sizeof(state.syncError));
+  }
+  go(Screen::SYNC);
 }
 
 // --------------------------------------------------------------- Teclado
 
 bool editAmount(char key) {
+  const bool wasZero = state.amount == 0;
   if (key >= '0' && key <= '9') {
     const uint64_t next =
         static_cast<uint64_t>(state.amount) * 10 + (key - '0');
@@ -250,7 +305,12 @@ bool editAmount(char key) {
   } else {
     return false;
   }
+  if (state.confirm == Confirm::FREE_AMOUNT) {
+    state.confirm = Confirm::NONE;
+    say(defaultLine(), 100);
+  }
   uiDrawEntry(state);
+  if (wasZero != (state.amount == 0)) uiDrawContent(state);
   return true;
 }
 
@@ -292,23 +352,26 @@ void openList(Screen screen) {
 void keyHome(char key) {
   switch (key) {
     case '1':
-      startQrCharge("");
+      startAmount(PayType::QR);
       break;
     case '2':
+      state.kind = PayType::PHONE;
       state.phone[0] = '\0';
-      state.contact[0] = '\0';
       go(Screen::PHONE_NUMBER);
       break;
     case '3':
-      openList(Screen::HISTORY);
+      startAmount(PayType::LINK);
       break;
     case '4':
-      openList(Screen::CLIENTS);
+      openList(Screen::HISTORY);
       break;
     case '5':
       openList(Screen::REPORTS);
       break;
     case '6':
+      startSync();
+      break;
+    case '7':
       go(Screen::SETTINGS);
       break;
     case '0':
@@ -316,65 +379,103 @@ void keyHome(char key) {
       say(isHungry() ? "Gracias... y un cobrito?" : "Jiji! Te quiero");
       break;
     default:
-      say("Elige del 1 al 6");
+      say("Elige del 1 al 7");
       break;
   }
 }
 
-void keyQrShow(char key) {
-  if (state.confirm == Confirm::PAID) {
-    if (key == '#') {
-      finishCharge(PayType::QR, PayStatus::PAID);
-      return;
-    }
-    if (key != '*') return;
-    state.confirm = Confirm::NONE;
-  } else if (state.confirm == Confirm::CANCEL) {
-    if (key == '*') {
-      finishCharge(PayType::QR, PayStatus::CANCELED);
-      return;
-    }
-    if (key != '#') return;
-    state.confirm = Confirm::NONE;
-  } else if (key == '#') {
-    state.confirm = Confirm::PAID;
-    say("Revisa tu banco antes", CONFIRM_TIMEOUT_MS, false);
-  } else if (key == '*') {
-    state.confirm = Confirm::CANCEL;
-    say("Seguro?", CONFIRM_TIMEOUT_MS, false);
-  } else if (key == '0') {
-    finishCharge(PayType::QR, PayStatus::PENDING);
-    return;
-  } else {
+void keyAmount(char key) {
+  if (editAmount(key)) return;
+  if (key == '*') {
+    go(Screen::HOME);
     return;
   }
+  if (key != '#') return;
+  if (state.amount == 0) {
+    if (state.kind == PayType::LINK) {
+      fail("Pon un monto primero");
+      return;
+    }
+    // Monto libre: se pide una segunda confirmacion.
+    if (state.confirm != Confirm::FREE_AMOUNT) {
+      state.confirm = Confirm::FREE_AMOUNT;
+      confirmSince = millis();
+      say("Monto libre? Pulsa # otra vez", CONFIRM_TIMEOUT_MS);
+      return;
+    }
+  }
+  createCharge();
+}
+
+void ask(Confirm confirm, const char* line) {
+  state.confirm = confirm;
   confirmSince = millis();
+  say(line, CONFIRM_TIMEOUT_MS, false);
   redraw();
+}
+
+void closeQuestion() {
+  state.confirm = Confirm::NONE;
+  uiSetBubble(defaultLine(), false);
+  bubbleUntil = 0;
+  redraw();
+}
+
+void keyQrShow(char key) {
+  if (state.confirm == Confirm::PAID) {
+    if (key == '#') finishCharge(PayStatus::PAID);
+    if (key == '*') closeQuestion();
+  } else if (state.confirm == Confirm::CANCEL) {
+    if (key == '*') finishCharge(PayStatus::CANCELED);
+    if (key == '#') closeQuestion();
+  } else if (key == '#') {
+    if (state.amount == 0) {
+      say("Pey dira el monto pagado");
+      return;
+    }
+    ask(Confirm::PAID, "Revisa tu banco antes");
+  } else if (key == '*') {
+    ask(Confirm::CANCEL, "Seguro?");
+  } else if (key == '0') {
+    finishCharge(PayStatus::PENDING);
+  }
+}
+
+void keyPhoneWait(char key) {
+  if (state.confirm == Confirm::CANCEL) {
+    if (key == '0') finishCharge(PayStatus::CANCELED);
+    if (key == '*') closeQuestion();
+  } else if (key == '#') {
+    watch.nextCheck = millis();
+    say("Preguntando...");
+  } else if (key == '*') {
+    finishCharge(PayStatus::PENDING);
+  } else if (key == '0') {
+    ask(Confirm::CANCEL, "Seguro?");
+  }
 }
 
 void keySettings(char key) {
   if (key != '6') state.confirm = Confirm::NONE;
   switch (key) {
     case '1':
+      chargesCancel();
       state.settings.demo = !state.settings.demo;
       settingsSave(state.settings);
       storageSetDemo(state.settings.demo);
       refreshSummary();
       redraw();
-      if (state.settings.demo) {
-        say("Modo demo: jugamos");
-      } else {
-        say(peyConfigured() ? "Cobros reales activos" : "Falta el token Pey");
-      }
+      say(state.settings.demo ? "Modo demo: jugamos"
+                              : "Cobros reales activos");
       break;
     case '2':
       state.amount = 0;
       go(Screen::GOAL);
       break;
     case '3':
-      netReconnect();
+      netPing();
       redraw();
-      say("Reconectando...");
+      say("Llamando al gateway");
       break;
     case '4': {
       const bool ok = storageMount();
@@ -408,6 +509,14 @@ void keySettings(char key) {
         }
       }
       break;
+    case '7':
+      state.settings.validMinutes =
+          state.settings.validMinutes == 10   ? 30
+          : state.settings.validMinutes == 30 ? 60
+                                              : 10;
+      settingsSave(state.settings);
+      redraw();
+      break;
     case '*':
       go(Screen::HOME);
       break;
@@ -420,21 +529,25 @@ void handleKey(char key) {
       keyHome(key);
       break;
     case Screen::QR_AMOUNT:
-      if (editAmount(key)) break;
-      if (key == '#') generateQr();
-      if (key == '*') go(Screen::HOME);
+      keyAmount(key);
       break;
     case Screen::QR_WAIT:
       if (key == '*') {
-        peyCancel();
-        go(Screen::QR_AMOUNT);
+        chargesCancel();
+        backFromWait();
+        if (state.kind == PayType::PHONE && !state.settings.demo) {
+          say("Quiza ya se envio", 4000);
+        }
       }
       break;
     case Screen::QR_SHOW:
       keyQrShow(key);
       break;
+    case Screen::PHONE_WAIT:
+      keyPhoneWait(key);
+      break;
     case Screen::SUCCESS:
-      if (key == '#') startQrCharge("");
+      if (key == '#') startAmount(PayType::QR);
       if (key == '*') go(Screen::HOME);
       break;
     case Screen::PHONE_NUMBER:
@@ -444,13 +557,6 @@ void handleKey(char key) {
         if (strlen(state.phone) != PHONE_DIGITS) {
           fail("Faltan digitos");
           break;
-        }
-        // Si el numero es de un cliente, el cobro queda a su nombre.
-        strlcpy(state.contact, state.phone, sizeof(state.contact));
-        for (size_t i = 0; i < clientCount(); ++i) {
-          if (strcmp(clientAt(i).phone, state.phone) == 0) {
-            strlcpy(state.contact, clientAt(i).name, sizeof(state.contact));
-          }
         }
         state.amount = 0;
         go(Screen::PHONE_AMOUNT);
@@ -468,7 +574,7 @@ void handleKey(char key) {
       }
       break;
     case Screen::PHONE_CONFIRM:
-      if (key == '#') finishCharge(PayType::PHONE, PayStatus::PENDING);
+      if (key == '#') createCharge();
       if (key == '*') go(Screen::PHONE_AMOUNT);
       break;
     case Screen::HISTORY: {
@@ -483,53 +589,31 @@ void handleKey(char key) {
       }
       break;
     }
-    case Screen::RECORD:
-      if (key == '#') settlePending(PayStatus::PAID);
-      if (key == '0') settlePending(PayStatus::CANCELED);
-      if (key == '*') go(Screen::HISTORY);
-      break;
-    case Screen::CLIENTS: {
-      size_t index;
-      if (pickRow(key, clientCount(), index)) {
-        state.clientIndex = index;
-        go(Screen::CLIENT);
-      } else if (key == '0') {
-        state.phone[0] = '\0';
-        go(Screen::CLIENT_ADD);
-      } else if (key == '#') {
-        nextPage(clientCount());
-      } else if (key == '*') {
-        go(Screen::HOME);
+    case Screen::RECORD: {
+      const Record* record = recordById(state.recordId);
+      if (key == '#' && record && record->status != PayStatus::PAID &&
+          record->peyId[0]) {
+        const QrError error = chargeCheck(state.recordId, state.settings);
+        if (error != QrError::NONE) {
+          fail(qrErrorText(error));
+        } else {
+          say("Preguntando a Pey...", 30000);
+        }
+      }
+      if (key == '1' && record) {
+        if (record->cents == 0) {
+          say("Consulta Pey: monto libre");
+        } else {
+          settleFromRecord(PayStatus::PAID);
+        }
+      }
+      if (key == '0') settleFromRecord(PayStatus::CANCELED);
+      if (key == '*') {
+        chargesCancel();
+        go(Screen::HISTORY);
       }
       break;
     }
-    case Screen::CLIENT:
-      if (key == '*') go(Screen::CLIENTS);
-      if (state.clientIndex >= clientCount()) break;
-      if (key == '#') startQrCharge(clientAt(state.clientIndex).name);
-      if (key == '0') {
-        const Contact& client = clientAt(state.clientIndex);
-        strlcpy(state.phone, client.phone, sizeof(state.phone));
-        strlcpy(state.contact, client.name, sizeof(state.contact));
-        state.amount = 0;
-        go(Screen::PHONE_AMOUNT);
-      }
-      break;
-    case Screen::CLIENT_ADD:
-      if (editPhone(key)) break;
-      if (key == '*') go(Screen::CLIENTS);
-      if (key == '#') {
-        if (strlen(state.phone) != PHONE_DIGITS) {
-          fail("Faltan digitos");
-        } else if (!clientAdd(state.phone)) {
-          fail(storageReady() ? "Ese numero ya existe" : "No veo la microSD");
-        } else {
-          openList(Screen::CLIENTS);
-          petReact(Reaction::LOVE);
-          say("Cliente guardado!");
-        }
-      }
-      break;
     case Screen::REPORTS:
       if (key == '#') {
         state.page = (state.page + 1) % REPORT_PAGES;
@@ -554,15 +638,25 @@ void handleKey(char key) {
     case Screen::INFO:
       if (key == '*') go(Screen::SETTINGS);
       break;
+    case Screen::SYNC:
+      if (key == '#' && !state.syncBusy) startSync();
+      if (key == '*') {
+        chargesCancel();
+        state.syncBusy = false;
+        go(Screen::HOME);
+      }
+      break;
   }
 }
 
 void onKey(const KeyEvent& event) {
   lastKeyAt = millis();
   if (event.longPress) {
-    // Mantener * regresa al inicio, salvo con un QR en curso.
-    if (event.key == '*' && state.screen != Screen::HOME &&
-        state.screen != Screen::QR_WAIT && state.screen != Screen::QR_SHOW) {
+    // Mantener * regresa al inicio, salvo con un cobro en curso.
+    if (event.key == '*' && state.screen != Screen::HOME && !watching() &&
+        state.screen != Screen::QR_WAIT) {
+      chargesCancel();
+      state.syncBusy = false;
       go(Screen::HOME);
     }
     return;
@@ -577,28 +671,167 @@ void onKey(const KeyEvent& event) {
   handleKey(event.key);
 }
 
-// ------------------------------------------------------- Tareas periodicas
+// ------------------------------------------------- Resultados del gateway
 
-void updateQr(uint32_t now) {
-  if (state.screen != Screen::QR_WAIT) return;
-  QrError error = QrError::NONE;
-  if (state.settings.demo) {
-    if (now - screenSince < DEMO_WAIT_MS) return;
-    const String payload =
-        "TamaCoDi DEMO - NO ES UN COBRO REAL - " + uiMoney(state.amount);
-    if (!qrBuild(payload.c_str())) error = QrError::TOO_LARGE;
-  } else if (!peyPoll(error)) {
-    return;
-  }
-  lastKeyAt = now;
-  if (error == QrError::NONE) {
-    go(Screen::QR_SHOW);
-    petReact(Reaction::WAKE);
-  } else {
-    go(Screen::QR_AMOUNT);
-    fail(qrErrorText(error));
+void onCreated(const Outcome& outcome) {
+  state.recordId = outcome.recordId;
+  state.kind = recordById(outcome.recordId)->type;
+  startWatching();
+  refreshSummary();
+  go(state.kind == PayType::PHONE ? Screen::PHONE_WAIT : Screen::QR_SHOW);
+  petReact(Reaction::WAKE);
+  if (!outcome.saved) fail("Ojo! No pude guardarlo");
+}
+
+void onFailed(const Outcome& outcome) {
+  const char* message = qrErrorText(outcome.error);
+  if (state.screen == Screen::QR_WAIT) {
+    backFromWait();
+    fail(message);
+  } else if (state.screen == Screen::SYNC) {
+    state.syncBusy = false;
+    strlcpy(state.syncError, message, sizeof(state.syncError));
+    redraw();
+    petReact(Reaction::ERROR);
+  } else if (watching()) {
+    if (watch.finalCheck) {
+      finishCharge(PayStatus::PENDING);
+      say("No pude verificarlo", 6000);
+      return;
+    }
+    // Se sigue intentando; con limite de llamadas, mas despacio.
+    const bool limited =
+        outcome.error == QrError::HTTP && payHttpStatus() == 429;
+    watch.nextCheck = millis() + (limited ? CHECK_SLOW_MS : CHECK_EVERY_MS);
+    if (state.confirm == Confirm::NONE) say(message, 3000);
+  } else if (state.screen == Screen::RECORD) {
+    fail(message);
   }
 }
+
+void onChecked(const Outcome& outcome) {
+  const uint8_t levelBefore = petLevel(state.summary.xp);
+  const bool current = outcome.recordId == state.recordId;
+
+  if (outcome.type == EventType::PAID) {
+    refreshSummary();
+    if (watching() && current) {
+      showResult(PayStatus::PAID, outcome.cents, outcome.saved, true,
+                 levelBefore);
+      return;
+    }
+    redraw();
+    say("Pey confirmo el pago!", 5000);
+    feed(levelBefore);
+    return;
+  }
+
+  // Sin pago todavia.
+  if (watching() && current) {
+    if (watch.finalCheck && !outcome.processing) {
+      const bool saved =
+          recordSetStatus(state.recordId, PayStatus::EXPIRED);
+      showResult(PayStatus::EXPIRED, state.amount, saved, false, levelBefore);
+    }
+    return;
+  }
+  if (state.screen == Screen::RECORD && current) {
+    const Record* record = recordById(state.recordId);
+    const uint32_t now = nowEpoch();
+    if (outcome.processing) {
+      say("Pey lo esta procesando");
+    } else if (record && record->status == PayStatus::PENDING &&
+               record->expires && now > record->expires) {
+      recordSetStatus(state.recordId, PayStatus::EXPIRED);
+      refreshSummary();
+      redraw();
+      say("Vencio sin pago");
+    } else {
+      say("Aun no hay pago");
+    }
+  }
+}
+
+void onSynced(const Outcome& outcome) {
+  const uint8_t levelBefore = petLevel(state.summary.xp);
+  state.syncBusy = false;
+  state.syncOk = true;
+  state.syncSettled = outcome.settled;
+  state.syncAdded = outcome.added;
+  state.syncTodayCount = outcome.todayCount;
+  state.syncTodayCents = outcome.todayCents;
+  refreshSummary();
+  redraw();
+  if (outcome.settled || outcome.added) {
+    say("Encontre dinero!", 5000);
+    feed(levelBefore);
+  } else {
+    say("Todo cuadra!", 4000);
+  }
+}
+
+void updateCharges() {
+  Outcome outcome;
+  if (!chargesPoll(outcome)) return;
+  lastKeyAt = millis();
+  switch (outcome.type) {
+    case EventType::CREATED:
+      if (state.screen == Screen::QR_WAIT) onCreated(outcome);
+      break;
+    case EventType::PAID:
+    case EventType::NOT_PAID:
+      onChecked(outcome);
+      break;
+    case EventType::SYNCED:
+      if (state.screen == Screen::SYNC) {
+        onSynced(outcome);
+      } else {
+        refreshSummary();
+      }
+      break;
+    case EventType::FAILED:
+      onFailed(outcome);
+      break;
+    default:
+      break;
+  }
+}
+
+// Vigila el pago del cobro en pantalla hasta que venza.
+void updateWatch(uint32_t now) {
+  if (!watching()) return;
+  const uint32_t elapsed = (now - watch.startedAt) / 1000;
+  const uint32_t left =
+      watch.seconds > elapsed ? watch.seconds - elapsed : 0;
+  if (watch.seconds && left != state.secondsLeft) {
+    state.secondsLeft = left;
+    if (state.screen == Screen::QR_SHOW && !bubbleUntil) {
+      uiSetBubble(defaultLine(), true);
+    }
+  }
+  if (state.confirm != Confirm::NONE || chargesBusy()) return;
+
+  const bool expired = watch.seconds && left == 0;
+  // El enlace no vence: se deja de vigilar y queda pendiente.
+  if (!watch.seconds && elapsed >= LINK_WATCH_SECONDS) {
+    finishCharge(PayStatus::PENDING);
+    return;
+  }
+  if (watch.seconds && elapsed >= watch.seconds + FINAL_CHECK_SECONDS) {
+    finishCharge(PayStatus::PENDING);
+    return;
+  }
+  const bool firstFinal = expired && !watch.finalCheck;
+  if (!firstFinal && static_cast<int32_t>(now - watch.nextCheck) < 0) return;
+  watch.finalCheck = expired;
+  watch.nextCheck = now + CHECK_EVERY_MS;
+  if (chargeCheck(state.recordId, state.settings) != QrError::NONE &&
+      expired) {
+    finishCharge(PayStatus::PENDING);
+  }
+}
+
+// ------------------------------------------------------- Tareas periodicas
 
 void updateBubble(uint32_t now) {
   if (petSleeping()) return;
@@ -643,21 +876,21 @@ void updateBubble(uint32_t now) {
 void updateStatus(uint32_t now) {
   if (now - lastStatusCheck < 1000) return;
   lastStatusCheck = now;
-  const WifiState wifi = netState();
+  const LinkStatus link = netState();
   const bool sd = storageReady();
-  const bool timeOk = time(nullptr) > 1700000000;
+  const bool timeOk = nowEpoch() != 0;
   if (timeOk != shownTime) {
-    // Con hora de internet se puede saber que cobros son de hoy.
+    // Con hora se puede saber que cobros son de hoy.
     shownTime = timeOk;
     refreshSummary();
     uiDrawStats(state);
   }
-  if (wifi != shownWifi || sd != shownSd) {
-    shownWifi = wifi;
+  if (link != shownLink || sd != shownSd) {
+    shownLink = link;
     shownSd = sd;
-    uiDrawHeader(state);
     if (state.screen == Screen::SETTINGS) uiDrawContent(state);
   }
+  uiDrawHeader(state);  // las barras siguen la senal
   if (state.screen == Screen::INFO) uiDrawContent(state);
 }
 
@@ -670,8 +903,8 @@ void updatePet(uint32_t now) {
       uiDrawStats(state);
     }
   }
-  const bool canSleep = state.screen != Screen::QR_SHOW &&
-                        state.screen != Screen::QR_WAIT;
+  const bool canSleep = !watching() && state.screen != Screen::QR_WAIT &&
+                        !chargesBusy();
   if (!petSleeping() && canSleep && now - lastKeyAt >= SLEEP_AFTER_MS) {
     petSetSleeping(true);
     uiSetBubble("Zzz...", true);
@@ -694,8 +927,7 @@ void updatePet(uint32_t now) {
 void updateTimeouts(uint32_t now) {
   if (state.confirm != Confirm::NONE &&
       now - confirmSince >= CONFIRM_TIMEOUT_MS) {
-    state.confirm = Confirm::NONE;
-    redraw();
+    closeQuestion();
   }
   if (state.screen == Screen::SUCCESS &&
       now - screenSince >= SUCCESS_TIMEOUT_MS) {
@@ -705,9 +937,8 @@ void updateTimeouts(uint32_t now) {
 
 // --------------------------------------------- Pruebas por el puerto serie
 
-// Envia la imagen actual comprimida, para revisarla desde la computadora.
-void sendScreenshot() {
-  petRender(millis(), PET_X, PET_Y, C_PANEL, &uiCanvas(), false);
+// Envia la imagen del lienzo comprimida, para revisarla desde la computadora.
+void sendCanvas() {
   Serial.setTxTimeoutMs(2000);
   Serial.printf("SHOT BEGIN %d %d\n", SCREEN_W, SCREEN_H);
   TFT_eSprite& canvas = uiCanvas();
@@ -731,8 +962,150 @@ void sendScreenshot() {
   Serial.setTxTimeoutMs(5);
 }
 
+void sendScreenshot() {
+  petRender(millis(), PET_X, PET_Y, C_PANEL, &uiCanvas(), false);
+  sendCanvas();
+}
+
+// Dibuja en memoria las pantallas nuevas con datos de ejemplo, sin ejecutar
+// ninguna accion, y las envia. Al final restaura la pantalla actual.
+void sendPreviews() {
+  const AppState saved = state;
+  AppState sample = state;
+  sample.amount = 12500;
+  sample.lastCents = 12500;
+  sample.lastSaved = true;
+  sample.lastConfirmed = true;
+  sample.lastStatus = PayStatus::PAID;
+  strlcpy(sample.phone, "5512345678", sizeof(sample.phone));
+  sample.secondsLeft = 581;
+  sample.syncOk = true;
+  sample.syncSettled = 2;
+  sample.syncAdded = 1;
+  sample.syncTodayCount = 7;
+  sample.syncTodayCents = 154050;
+  qrBuild("TamaCoDi VISTA PREVIA - NO ES UN COBRO");
+
+  const Screen screens[] = {Screen::HOME,          Screen::QR_AMOUNT,
+                            Screen::QR_SHOW,       Screen::PHONE_CONFIRM,
+                            Screen::PHONE_WAIT,    Screen::SUCCESS,
+                            Screen::RECORD,        Screen::SYNC,
+                            Screen::SETTINGS};
+  if (recordCount()) sample.recordId = recordNewest(0).id;
+  for (const Screen screen : screens) {
+    sample.screen = screen;
+    uiSetBubble("Vista previa", false);
+    uiDrawScreen(sample);
+    petSetActivity(activityFor(screen));
+    petRender(millis(), PET_X, PET_Y, C_PANEL, &uiCanvas(), false);
+    sendCanvas();
+  }
+  state = saved;
+  go(state.screen);
+}
+
+// Prueba de todo el protocolo con respuestas simuladas en el gateway: no llama
+// a Pey ni escribe en la microSD.
+struct {
+  bool active;
+  uint8_t step;
+  uint8_t polls;
+  uint32_t since;
+  uint8_t passed;
+} selfTest = {};
+
+const Op TEST_OPS[] = {Op::CREATE_QR,   Op::QR_STATUS,   Op::CREATE_PUSH,
+                       Op::PUSH_STATUS, Op::CREATE_LINK, Op::LINK_STATUS,
+                       Op::SYNC};
+constexpr uint8_t TEST_STEPS = sizeof(TEST_OPS) / sizeof(TEST_OPS[0]);
+
+void testStep() {
+  if (selfTest.step >= TEST_STEPS) {
+    Serial.printf("PRUEBA: terminada, %u de %u pasos correctos\n",
+                  selfTest.passed, TEST_STEPS);
+    selfTest.active = false;
+    return;
+  }
+  PayParams params = {};
+  params.op = TEST_OPS[selfTest.step];
+  params.flags = REQUEST_TEST;
+  params.cents = 12345;
+  params.expiry = 600;
+  params.numRef = 1;
+  strlcpy(params.phone, "5500000000", sizeof(params.phone));
+  strlcpy(params.label, "Prueba", sizeof(params.label));
+  strlcpy(params.peyId, "TEST0001", sizeof(params.peyId));
+  selfTest.since = millis();
+  const QrError error = payStart(params);
+  if (error != QrError::NONE) {
+    Serial.printf("PRUEBA: %s\n", qrErrorText(error));
+    selfTest.active = false;
+  }
+}
+
+void startSelfTest() {
+  if (state.screen != Screen::HOME || chargesBusy()) {
+    Serial.println("PRUEBA: solo desde el inicio.");
+    return;
+  }
+  selfTest = {true, 0, 0, 0, 0};
+  testStep();
+}
+
+void updateSelfTest() {
+  if (!selfTest.active) return;
+  // Si alguien usa el equipo, la prueba se abandona.
+  if (state.screen != Screen::HOME) {
+    selfTest.active = false;
+    return;
+  }
+  QrError error = QrError::NONE;
+  const char* text = "";
+  if (!payPoll(error, text)) return;
+  const Op op = TEST_OPS[selfTest.step];
+  bool ok = error == QrError::NONE;
+  String detail = ok ? String() : String(qrErrorText(error));
+  const bool statusStep = op == Op::QR_STATUS || op == Op::PUSH_STATUS ||
+                          op == Op::LINK_STATUS;
+  if (ok && statusStep) {
+    const bool paid = strncmp(text, "PAID", 4) == 0;
+    // El gateway simula el pago en la tercera consulta.
+    if (!paid && ++selfTest.polls < 4) {
+      testStep();
+      return;
+    }
+    const char* position = nullptr;
+    Payment payment;
+    ok = paid && nextPayment(text, position, false, payment) &&
+         payment.cents == 12345;
+    detail = "consultas=" + String(selfTest.polls + 1) +
+             " pago=" + (ok ? String(payment.txId) : String("no valido"));
+  } else if (ok && op == Op::SYNC) {
+    const char* position = nullptr;
+    Payment payment;
+    int items = 0;
+    while (nextPayment(text, position, true, payment)) ++items;
+    ok = items > 0;
+    detail = String(items) + " pagos, " + String(strlen(text)) + " bytes";
+  } else if (ok) {
+    const char* separator = strchr(text, '\n');
+    ok = separator != nullptr;
+    if (ok && op == Op::CREATE_QR) ok = qrBuild(separator + 1);
+    detail = String(strlen(text)) + " bytes";
+  }
+  Serial.printf("PRUEBA %u op=%u: %s en %lu ms, %s\n", selfTest.step + 1,
+                static_cast<unsigned>(op), ok ? "OK" : "FALLO",
+                static_cast<unsigned long>(millis() - selfTest.since),
+                detail.c_str());
+  if (ok) ++selfTest.passed;
+  ++selfTest.step;
+  selfTest.polls = 0;
+  testStep();
+}
+
 // Las teclas tambien se pueden escribir en el Monitor Serie.
-// H = mantener *, S = captura, ? = estado.
+// H = mantener *, S = captura, V = vistas de ejemplo, ? = estado,
+// T = probar el protocolo LoRa sin llamar a Pey.
 void processSerialInput() {
   if (!Serial.available()) return;
   const char c = Serial.read();
@@ -741,11 +1114,15 @@ void processSerialInput() {
     onKey({c, false});
   } else if (SERIAL_TEST_KEYS && c == 'H') {
     onKey({'*', true});
+  } else if (c == 'T') {
+    startSelfTest();
   } else if (c == 'S') {
     sendScreenshot();
+  } else if (c == 'V' && state.screen == Screen::HOME) {
+    sendPreviews();
   } else if (c == '?') {
     Serial.printf(
-        "STATE screen=%u demo=%d amount=%lu records=%u sd=%d wifi=%u "
+        "STATE screen=%u demo=%d amount=%lu records=%u sd=%d enlace=%u "
         "heap=%lu psram=%lu fps=%u cuadro_ms=%lu\n",
         static_cast<unsigned>(state.screen), state.settings.demo,
         static_cast<unsigned long>(state.amount),
@@ -817,7 +1194,7 @@ void setup() {
     while (true) delay(1000);
   }
 
-  settingsLoad(state.settings, peyConfigured());
+  settingsLoad(state.settings);
   showSplash();
   if (!storageBegin(tft.getSPIinstance(), state.settings.demo)) {
     Serial.println("AVISO: microSD no disponible.");
@@ -827,7 +1204,7 @@ void setup() {
   refreshSummary();
   petSetHungry(isHungry());
   shownSd = storageReady();
-  shownWifi = netState();
+  shownLink = netState();
   lastKeyAt = lastSatietyTick = millis();
   go(Screen::HOME);
   petReact(Reaction::WAKE);
@@ -835,12 +1212,14 @@ void setup() {
 }
 
 void loop() {
+  netUpdate();
+  updateSelfTest();
   KeyEvent event;
   if (keypadPoll(event)) onKey(event);
   processSerialInput();
 
-  const uint32_t now = millis();
-  updateQr(now);
+  updateCharges();
+  updateWatch(millis());
   updateTimeouts(millis());
   updateStatus(millis());
   updateBubble(millis());

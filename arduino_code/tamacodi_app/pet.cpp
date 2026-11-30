@@ -289,19 +289,6 @@ void drawActivity(float x, float y, float rx, float t, uint16_t body,
       drawArm(rsx, sy, x + rx + 15, y - 4 - a, body, outline);
       break;
     }
-    case Activity::WAVE: {
-      const float a = sinf(t * 9);
-      drawArm(lsx, sy, x - rx - 6, y + 29 + swing, body, outline);
-      drawArm(rsx, sy, x + rx + 15 + a * 8, y - 6 - fabsf(a) * 4, body,
-              outline);
-      sprite->fillSmoothRoundRect(x - 80, y - 46, 30, 22, 8, C_WHITE);
-      for (int i = 0; i < 3; ++i) {
-        const bool on = static_cast<int>(t * 4) % 3 == i;
-        sprite->fillCircle(x - 73 + i * 8, y - 35, on ? 3 : 2,
-                           on ? C_VIOLET : C_MUTED);
-      }
-      break;
-    }
     case Activity::CALC: {
       const bool typing = reaction == Reaction::KEY;
       const float cy = y + 22 + (typing ? 3 : 0);
