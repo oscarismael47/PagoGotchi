@@ -1,7 +1,7 @@
-# TamaCoDi: tu mascota de cobros
+# TamaKodi: tu mascota de cobros
 
 Aplicacion para la Heltec ESP32 LoRa 32 V4 con TFT ILI9488, teclado matricial y
-microSD. Codi, la mascota, acompana cada pantalla: come monedas al cobrar, sube
+microSD. Tama, la mascota, acompana cada pantalla: come monedas al cobrar, sube
 de nivel, se duerme y pide cobros cuando tiene hambre. No usa Wi-Fi: pide el QR
 por LoRa a una segunda Heltec, el
 [gateway](../tamacodi_gateway/README.md).
@@ -55,14 +55,14 @@ un cobro en curso). El pie de cada pantalla indica las teclas disponibles.
 | 5 Reportes | Hoy contra la meta, ultimos 7 dias y totales (`#` cambia de vista) |
 | 6 Conciliar | Actualiza los cobros con los ultimos pagos de Pey |
 | 7 Ajustes | Modo demo, meta, probar gateway, microSD, informacion, borrar datos demo y vigencia (10, 30 o 60 min) |
-| 0 (inicio) | Acariciar a Codi |
+| 0 (inicio) | Acariciar a Tama |
 
 ## Estado de un cobro
 
 Todo cobro se guarda como **pendiente** en cuanto Pey lo crea. Mientras esta en
-pantalla, TamaCoDi pregunta cada 6 s si se pago:
+pantalla, TamaKodi pregunta cada 6 s si se pago:
 
-- **Pagado:** Pey lo confirma y Codi celebra, sin pulsar nada.
+- **Pagado:** Pey lo confirma y Tama celebra, sin pulsar nada.
 - **Vencido:** al terminar la vigencia se consulta una ultima vez. Si no hay
   respuesta en 60 s, queda pendiente.
 - **Pendiente:** al salir con `0` (QR) o `*` (telefono). Un enlace deja de
@@ -94,7 +94,7 @@ vinculan por monto y fecha.
 En Ajustes, opcion `1`. Simula todo sin usar el gateway (el cobro "se paga" a los
 14 s) y usa archivos separados. La etiqueta `DEMO` aparece en el encabezado.
 
-## Codi
+## Tama
 
 | Elemento | Regla |
 |---|---|
@@ -141,7 +141,7 @@ las pruebas.
 |---|---|
 | `tamacodi_app.ino` | Flujo de pantallas, teclas y reglas de la mascota |
 | `ui.cpp` | Dibujo de las pantallas en un lienzo en PSRAM |
-| `pet.cpp` | Animaciones de Codi |
+| `pet.cpp` | Animaciones de Tama |
 | `blit.cpp` | Envio rapido a la TFT |
 | `charges.cpp` | Cobros, consultas, conciliacion y modo demo |
 | `payments.cpp` | Solicitud al gateway, reintentos, hora y matriz QR |

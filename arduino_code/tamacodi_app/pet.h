@@ -1,4 +1,4 @@
-// Codi, la mascota de TamaCoDi: se dibuja por completo con primitivas.
+// Tama, la mascota de TamaKodi: se dibuja por completo con primitivas.
 #pragma once
 
 #include <TFT_eSPI.h>

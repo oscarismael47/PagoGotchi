@@ -1,4 +1,4 @@
-// Mapa de pines de TamaCoDi en la Heltec WiFi LoRa 32 V4.
+// Mapa de pines de TamaKodi en la Heltec WiFi LoRa 32 V4.
 //
 // Ocupados en la placa y que no se deben reutilizar:
 //   LoRa SX1262: 8-14      Amplificador de radio: 2, 5, 7, 46

@@ -231,7 +231,7 @@ void drawAntenna(float x, float top, float t, uint16_t outline) {
   }
 }
 
-// Accesorios que Codi gana al subir de nivel.
+// Accesorios que Tama gana al subir de nivel.
 void drawAccessory(float x, float y, float rx, float ry) {
   switch (stage) {
     case 0:  // Brote

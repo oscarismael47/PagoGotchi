@@ -1,5 +1,5 @@
 // Solicitudes al gateway por LoRa, hora y matriz del QR.
-// TamaCoDi no usa Wi-Fi ni conoce el token de Pey.
+// TamaKodi no usa Wi-Fi ni conoce el token de Pey.
 #pragma once
 
 #include <Arduino.h>

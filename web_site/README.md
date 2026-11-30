@@ -1,4 +1,4 @@
-# Simulador serial TamaCoDi
+# Simulador serial TamaKodi
 
 > Solo para las pruebas 1 y 2 con la ESP32-WROOM-32. La aplicacion actual,
 > [`tamacodi_app`](../arduino_code/tamacodi_app/README.md), usa teclado propio y no necesita este sitio.

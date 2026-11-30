@@ -73,7 +73,7 @@ void drawBaseScreen() {
 // ----------------------------------------------------------------- microSD
 
 bool writeAndVerify() {
-  const String expected = "TamaCoDi " + String(millis());
+  const String expected = "TamaKodi " + String(millis());
   File file = SD.open(TEST_TEXT_PATH, FILE_WRITE);
   if (!file) return false;
   file.print(expected);

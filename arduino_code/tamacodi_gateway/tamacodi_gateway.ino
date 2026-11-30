@@ -1,4 +1,4 @@
-// Gateway de TamaCoDi: recibe solicitudes por LoRa, consulta a Pey por Wi-Fi y
+// Gateway de TamaKodi: recibe solicitudes por LoRa, consulta a Pey por Wi-Fi y
 // devuelve la respuesta por LoRa. Heltec WiFi LoRa 32 V4.
 #include "HT_SSD1306Wire.h"
 #include "lora_link.h"
@@ -195,7 +195,7 @@ void handleRequest(const LinkMessage& message) {
 }
 
 void handleMessage(const LinkMessage& message) {
-  // Solo se atienden los mensajes que envia TamaCoDi.
+  // Solo se atienden los mensajes que envia TamaKodi.
   if (message.type != Msg::PING && message.type != Msg::REQUEST &&
       message.type != Msg::GET_PART) {
     return;
@@ -247,13 +247,13 @@ const char* radioText() {
 
 void drawOled() {
   oled.clear();
-  oled.drawString(0, 0, "TamaCoDi GATEWAY");
+  oled.drawString(0, 0, "TamaKodi GATEWAY");
   oled.drawHorizontalLine(0, 12, oled.width());
   oled.drawString(0, 13, wifiOnline() ? "WiFi " + wifiIp()
                                       : String("WiFi: conectando..."));
   oled.drawString(0, 25, radioText());
   oled.drawString(0, 37, lastEvent);
-  String signal = "Sin senal de TamaCoDi";
+  String signal = "Sin senal de TamaKodi";
   if (heard) {
     signal = "RSSI " + String(lastRssi) + "  SNR " + String(lastSnr) + "  #" +
              String(requestCount);
@@ -268,7 +268,7 @@ void setup() {
   Serial.begin(115200);
   Serial.setTxTimeoutMs(5);
   delay(300);
-  Serial.println("Iniciando gateway TamaCoDi...");
+  Serial.println("Iniciando gateway TamaKodi...");
 
   pinMode(Vext, OUTPUT);
   digitalWrite(Vext, LOW);  // alimenta la OLED

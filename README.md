@@ -1,11 +1,11 @@
-# TamaCoDi
+# TamaKodi
 
-**TamaCoDi permite a un vendedor sin internet cobrar el monto exacto con CoDi y
+**TamaKodi permite a un vendedor sin internet cobrar el monto exacto con CoDi y
 saber en el momento que le pagaron.**
 
 Es un dispositivo portátil que se comunica por radio LoRa con un punto que sí
 tiene internet. Además funciona como una mascota virtual para gestionar cobros:
-**Codi**, su personaje, come monedas cuando cobras, sube de nivel con tus ventas
+**Tama**, su personaje, come monedas cuando cobras, sube de nivel con tus ventas
 y pide cobros cuando tiene hambre.
 
 > **Estado actual:** prototipo en desarrollo. Con cobros reales se probaron el
@@ -22,15 +22,15 @@ donde solo hay internet en cierto lugar.
 
 > **Quien paga sí necesita internet.** CoDi requiere conexión en el teléfono del
 > cliente para pagar ([Intercam](https://www.intercam.com.mx/wp-content/uploads/2020/02/guia_rapida_codi_v6.pdf),
-> [Banamex](https://www.banamex.com/codi/)). TamaCoDi quita ese requisito al
+> [Banamex](https://www.banamex.com/codi/)). TamaKodi quita ese requisito al
 > vendedor, no al cliente: donde nadie tiene conexión, no es posible cobrar.
 
 ### Frente a un QR CoDi fijo impreso
 
 Un QR fijo ya permite cobrar sin generar nada y casi sin costo. La diferencia de
-TamaCoDi está antes y después de mostrar el código:
+TamaKodi está antes y después de mostrar el código:
 
-| | QR fijo impreso | TamaCoDi con gateway |
+| | QR fijo impreso | TamaKodi con gateway |
 |---|---|---|
 | Monto | Lo escribe el cliente y puede equivocarse | Lo fija el vendedor |
 | ¿El vendedor sin internet sabe si le pagaron? | No; confía en la pantalla del cliente o revisa después | **Sí**, la confirmación llega de Pey por LoRa |
@@ -45,17 +45,17 @@ TamaCoDi está antes y después de mostrar el código:
 ```text
 Cliente (con internet)          Vendedor (sin internet)          Punto con internet
 
-  App bancaria  ◀── QR ──  TamaCoDi  ◀──── LoRa ────▶  Gateway  ◀── Wi-Fi ──▶  API de Pey
+  App bancaria  ◀── QR ──  TamaKodi  ◀──── LoRa ────▶  Gateway  ◀── Wi-Fi ──▶  API de Pey
 ```
 
-1. El vendedor escribe el monto en TamaCoDi.
-2. TamaCoDi envía la solicitud por LoRa al gateway.
+1. El vendedor escribe el monto en TamaKodi.
+2. TamaKodi envía la solicitud por LoRa al gateway.
 3. El gateway la pide a Pey y devuelve el QR por LoRa.
 4. El cliente escanea el QR con su aplicación bancaria y paga.
-5. Cada pocos segundos TamaCoDi pregunta, a través del gateway, si ya se pagó.
-6. Cuando Pey lo confirma, Codi celebra y el cobro queda guardado.
+5. Cada pocos segundos TamaKodi pregunta, a través del gateway, si ya se pagó.
+6. Cuando Pey lo confirma, Tama celebra y el cobro queda guardado.
 
-TamaCoDi no usa Wi-Fi ni guarda el token de Pey. No hay servidor propio ni
+TamaKodi no usa Wi-Fi ni guarda el token de Pey. No hay servidor propio ni
 webhooks.
 
 ## Qué hace
@@ -76,13 +76,13 @@ webhooks.
 | Marcar cobros a mano | Confirmar pagos automáticamente |
 | Usar el modo demo | Conciliar |
 
-Cancelar un cobro en TamaCoDi no lo anula en Pey.
+Cancelar un cobro en TamaKodi no lo anula en Pey.
 
 ## Hardware
 
 | Componente | Uso | Estado |
 |---|---|---|
-| Heltec ESP32 LoRa 32 V4 | Controlador de TamaCoDi, con radio SX1262 | En uso |
+| Heltec ESP32 LoRa 32 V4 | Controlador de TamaKodi, con radio SX1262 | En uso |
 | Segunda Heltec ESP32 LoRa 32 V4 | Gateway: LoRa a Wi-Fi, con estado en su OLED | En uso |
 | TFT ILI9488 de 3.5", 480 x 320, SPI | Pantalla; sin touch utilizable | En uso |
 | Teclado matricial 4x4 | Entrada de datos; no se usa la columna A-D | En uso |
@@ -127,7 +127,7 @@ En orden de prioridad:
 1. **Medir el alcance LoRa**, la principal ventaja y aún sin comprobar a
    distancia.
 2. **Probar fallas:** gateway apagado o sin Wi-Fi.
-3. **Atender varios TamaCoDi con un gateway** para repartir su costo. Hoy
+3. **Atender varios TamaKodi con un gateway** para repartir su costo. Hoy
    atiende una solicitud a la vez y no se ha probado con varios.
 4. Comprobante del pago (clave de rastreo y banco) y un QR fijo guardado en la
    microSD como respaldo cuando el gateway no responda.
@@ -143,7 +143,7 @@ El desarrollo avanza por pruebas. El plan y los resultados de cada una están en
 | 3 | Comunicación LoRa entre dos Heltec (faltan pruebas de alcance) | [tamacodi_lora_test](arduino_code/tamacodi_lora_test/README.md) |
 | 4 | Heltec con pantalla TFT | [tamacodi_heltec_tft_test](arduino_code/tamacodi_heltec_tft_test/README.md) |
 | 5 | Heltec con TFT, teclado y microSD | [tamacodi_heltec_perifericos_test](arduino_code/tamacodi_heltec_perifericos_test/README.md) |
-| 6 y 7 | Aplicación TamaCoDi y QR de cobro real por Wi-Fi | [tamacodi_app](arduino_code/tamacodi_app/README.md) |
+| 6 y 7 | Aplicación TamaKodi y QR de cobro real por Wi-Fi | [tamacodi_app](arduino_code/tamacodi_app/README.md) |
 | 8 | QR de cobro por LoRa a través del gateway | [tamacodi_gateway](arduino_code/tamacodi_gateway/README.md) |
 | 9 | Confirmación de pagos, cobro por teléfono, enlaces, conciliación y cuentas | [tamacodi_app](arduino_code/tamacodi_app/README.md) |
 
@@ -166,7 +166,7 @@ py scripts/pey_cuentas.py estado ID_DE_LA_CUENTA
 - No subas a Git `arduino_secrets.h`, `.env` ni licencias de las placas.
 - El token de Pey queda dentro del firmware del gateway y se puede extraer de su
   flash: usa un token limitado y rótalo.
-- Los mensajes LoRa entre TamaCoDi y el gateway van firmados, pero **no
+- Los mensajes LoRa entre TamaKodi y el gateway van firmados, pero **no
   cifrados**: montos y teléfonos se pueden escuchar. La prueba 3 no firma ni
   cifra.
 - Quien obtenga una de las placas puede extraer la clave compartida: cámbiala si

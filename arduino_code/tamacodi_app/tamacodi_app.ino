@@ -1,4 +1,4 @@
-// TamaCoDi: mascota virtual para gestionar cobros.
+// TamaKodi: mascota virtual para gestionar cobros.
 // Heltec WiFi LoRa 32 V4 + TFT ILI9488 + teclado matricial + microSD.
 // Los cobros se piden por LoRa a tamacodi_gateway; no usa Wi-Fi.
 #include <TFT_eSPI.h>
@@ -186,7 +186,7 @@ void fail(const char* message) {
   say(message, 3500);
 }
 
-// Reaccion de Codi a un cobro pagado.
+// Reaccion de Tama a un cobro pagado.
 void feed(uint8_t levelBefore) {
   state.satiety = min(100, state.satiety + SATIETY_PER_PAYMENT);
   petSetHungry(isHungry());
@@ -841,7 +841,7 @@ void updateBubble(uint32_t now) {
     uiSetBubble(defaultLine(), true);
     return;
   }
-  // En el inicio Codi conversa solo.
+  // En el inicio Tama conversa solo.
   if (state.screen != Screen::HOME || bubbleUntil ||
       now - lastChatter < CHATTER_MS) {
     return;
@@ -984,7 +984,7 @@ void sendPreviews() {
   sample.syncAdded = 1;
   sample.syncTodayCount = 7;
   sample.syncTodayCents = 154050;
-  qrBuild("TamaCoDi VISTA PREVIA - NO ES UN COBRO");
+  qrBuild("TamaKodi VISTA PREVIA - NO ES UN COBRO");
 
   const Screen screens[] = {Screen::HOME,          Screen::QR_AMOUNT,
                             Screen::QR_SHOW,       Screen::PHONE_CONFIRM,
@@ -1139,7 +1139,7 @@ void processSerialInput() {
 void showSplash() {
   tft.fillScreen(C_BG);
   petSetActivity(Activity::PARTY);
-  const char* title = "TamaCoDi";
+  const char* title = "TamaKodi";
   tft.setFreeFont(&FreeSansBold24pt7b);
   int16_t x = (SCREEN_W - tft.textWidth(title)) / 2;
   tft.setTextDatum(ML_DATUM);
@@ -1148,7 +1148,7 @@ void showSplash() {
   uint8_t letters = 0;
   while (millis() - start < 2200) {
     const float t = (millis() - start) / 1000.0f;
-    // Codi cae desde arriba y rebota hasta quedarse quieto.
+    // Tama cae desde arriba y rebota hasta quedarse quieto.
     const float fall = t < 0.45f
                            ? t / 0.45f
                            : 1.0f - fabsf(sinf((t - 0.45f) * 9)) * 0.18f *
@@ -1175,7 +1175,7 @@ void setup() {
   // Sin computadora conectada, imprimir no debe detener la aplicacion.
   Serial.setTxTimeoutMs(5);
   delay(300);
-  Serial.println("Iniciando TamaCoDi...");
+  Serial.println("Iniciando TamaKodi...");
 
   pinMode(Vext, OUTPUT);
   digitalWrite(Vext, LOW);  // alimenta la microSD (pin Ve)
@@ -1208,7 +1208,7 @@ void setup() {
   lastKeyAt = lastSatietyTick = millis();
   go(Screen::HOME);
   petReact(Reaction::WAKE);
-  Serial.println("TamaCoDi listo.");
+  Serial.println("TamaKodi listo.");
 }
 
 void loop() {

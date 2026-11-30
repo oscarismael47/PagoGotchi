@@ -176,7 +176,7 @@ String demoResult() {
   if (isCreation(task.op)) {
     const String id = "DEMO-" + String(recordNextId()) + "-" +
                       String(linkRandom() % 100000);
-    return id + "\nTamaCoDi DEMO - NO ES UN COBRO REAL - " + id;
+    return id + "\nTamaKodi DEMO - NO ES UN COBRO REAL - " + id;
   }
   const Record* record = recordById(task.recordId);
   if (!record) return "PENDING\n";
@@ -239,7 +239,7 @@ QrError chargeCreate(PayType type, uint32_t cents, const char* phone,
   }
   // La referencia numerica coincide con el numero del registro.
   params.numRef = recordNextId() % 10000000UL;
-  strlcpy(params.label, "Cobro TamaCoDi", sizeof(params.label));
+  strlcpy(params.label, "Cobro TamaKodi", sizeof(params.label));
 
   Record draft = {};
   draft.type = type;

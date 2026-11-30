@@ -518,7 +518,7 @@ void drawHomeScreen() {
 
   tft.setTextColor(COLOR_TEAL, COLOR_BACKGROUND);
   tft.setTextSize(2);
-  tft.drawCentreString("TamaCoDi", 400, 270, 2);
+  tft.drawCentreString("TamaKodi", 400, 270, 2);
 
   tft.setTextColor(COLOR_STEEL_LIGHT, COLOR_BACKGROUND);
   tft.setTextSize(1);
@@ -918,7 +918,7 @@ void generateQrFromPey() {
 
   JsonDocument request;
   request["amount"] = static_cast<double>(qrAmountCents) / 100.0;
-  request["concept"] = "Cobro TamaCoDi";
+  request["concept"] = "Cobro TamaKodi";
   request["expiration"] = 0;
   char reference[8];
   snprintf(reference, sizeof(reference), "%07lu",
@@ -1187,7 +1187,7 @@ void updateAvatarAnimation() {
 void setup() {
   Serial.begin(115200);
   delay(300);
-  Serial.println("Iniciando interfaz TamaCoDi...");
+  Serial.println("Iniciando interfaz TamaKodi...");
 
   tft.init();
   tft.setRotation(1);

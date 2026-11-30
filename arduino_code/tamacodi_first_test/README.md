@@ -1,4 +1,4 @@
-# Interfaz TamaCoDi: ESP32-WROOM-32 + TFT ILI9488 SPI
+# Interfaz TamaKodi: ESP32-WROOM-32 + TFT ILI9488 SPI
 
 > Codigo de las pruebas 1 y 2, conservado como referencia. La aplicacion
 > actual es [`tamacodi_app`](../tamacodi_app/README.md).
@@ -52,7 +52,7 @@ arduino-cli upload --fqbn esp32:esp32:esp32 --port COM3 arduino_code/tamacodi_fi
 ```
 
 Abre el Monitor Serie a 115200 baudios. Debe mostrar `Iniciando interfaz
-TamaCoDi...`, `Interfaz lista; esperando comandos seriales.` y `READY`.
+TamaKodi...`, `Interfaz lista; esperando comandos seriales.` y `READY`.
 La pantalla publica su vista actual como `STATE:SCREEN:<nombre>` al iniciar
 y despues de cada cambio; `SYNC` solicita nuevamente ese estado. En el flujo QR
 tambien publica `STATE:QR:<etapa>:<centavos>`, su estado Wi‑Fi y las filas del
@@ -90,7 +90,7 @@ modulo lo permiten.
    especial revisa `CS`, `RESET`, `DC/RS`, `SDI (MOSI)` y `SCK`, ademas del
    GND comun.
 3. Abre el Monitor Serie a 115200 y confirma que el sketch cargado imprime
-   `Iniciando interfaz TamaCoDi...` y el mensaje de interfaz lista. La
+   `Iniciando interfaz TamaKodi...` y el mensaje de interfaz lista. La
    resolucion que reporta el sketch es la configurada en software; por si sola
    no confirma que la pantalla este respondiendo.
 4. Si el modulo se calienta o el cableado de alimentacion no coincide con sus

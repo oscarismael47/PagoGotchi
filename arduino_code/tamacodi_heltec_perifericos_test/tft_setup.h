@@ -1,6 +1,6 @@
 // Configuracion de TFT_eSPI para Heltec WiFi LoRa 32 V4 + ILI9488 SPI.
 // TFT_eSPI la toma de esta carpeta en lugar del User_Setup.h de la libreria.
-#define USER_SETUP_INFO "TamaCoDi Heltec V4 + ILI9488 SPI"
+#define USER_SETUP_INFO "TamaKodi Heltec V4 + ILI9488 SPI"
 
 #define ILI9488_DRIVER
 

@@ -160,7 +160,7 @@ void setupScreen() {
   oled.setFont(ArialMT_Plain_10);
   // Visible mientras Mcu.begin() no termine, por ejemplo sin licencia.
   oled.clear();
-  oled.drawString(0, 0, "TamaCoDi LoRa");
+  oled.drawString(0, 0, "TamaKodi LoRa");
   oled.drawString(0, 13, "Nodo: " DEVICE_ID);
   oled.drawString(0, 31, "Iniciando radio...");
   oled.drawString(0, 49, "Si no avanza: licencia");
@@ -534,7 +534,7 @@ void setup() {
   nextMessageId = (Radio.Random() % 1000000UL) + 1;
   randomSeed(Radio.Random());
 
-  Serial.printf("\nTamaCoDi LoRa prueba, nodo=%s, receptor=%s\n", DEVICE_ID,
+  Serial.printf("\nTamaKodi LoRa prueba, nodo=%s, receptor=%s\n", DEVICE_ID,
                 PEER_ID);
   Serial.printf("Frecuencia=%lu Hz, SF=%u, BW=125 kHz, potencia=%u dBm\n",
                 static_cast<unsigned long>(RF_FREQUENCY),

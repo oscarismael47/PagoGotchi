@@ -94,7 +94,7 @@ String testResponse(const String& path) {
   const String paid = "{\"id\":\"TXTEST0001\",\"status\":\"PAID\",\"amount\":" +
                       amount + ",\"datePaid\":" + String(now) + "}";
   if (path == "/codi/qr") {
-    String qr = "TamaCoDi PRUEBA LORA - NO ES UN COBRO - ";
+    String qr = "TamaKodi PRUEBA LORA - NO ES UN COBRO - ";
     while (qr.length() < TEST_QR_LENGTH) {
       qr += static_cast<char>('A' + qr.length() % 26);
     }
@@ -181,7 +181,7 @@ void addCommon(JsonDocument& request) {
   if (params.label[0]) request["concept"] = params.label;
   request["numRef"] = String(params.numRef % 10000000UL);
   if (PEY_BANK_ACCOUNT_ID[0]) request["bankAccountId"] = PEY_BANK_ACCOUNT_ID;
-  request["metadata"]["origen"] = "TamaCoDi";
+  request["metadata"]["origen"] = "TamaKodi";
 }
 
 // Respuesta "primero\nsegundo" con dos campos obligatorios.
@@ -234,7 +234,7 @@ bool createLink() {
   request["successUrl"] = PEY_SUCCESS_URL;
   request["backUrl"] = PEY_BACK_URL;
   request["clientReferenceId"] = String(params.numRef);
-  request["metadata"]["origen"] = "TamaCoDi";
+  request["metadata"]["origen"] = "TamaKodi";
   if (params.label[0]) request["metadata"]["concepto"] = params.label;
   testPolls = 0;
   return creation("/payment-link/create", request, "id", "url");

@@ -16,3 +16,6 @@ arduino_code/**/arduino_secrets.h
 
 # Instrucciones locales
 CLAUDE.md
+
+# Documentos de referencia (incluyen datos de terceros)
+CoDi_api/
