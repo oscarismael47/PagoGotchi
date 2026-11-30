@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import struct
 import tempfile
 import threading
@@ -15,13 +16,14 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 import protocolo as p
 import simulador
 from base import Base
 from pey import LINK, PHONE, QR, PeyError, PeyReal, PeySimulado
 from servicio import Service, valid_clabe
-from servidor import make_server
+from servidor import load_env, make_server, token_names
 
 CLABE = "646180000000000009"  # inventada, con digito verificador correcto
 VECTOR_KEY = bytes(range(16))
@@ -421,6 +423,28 @@ class RealAdapterTests(unittest.TestCase):
         with self.assertRaises(PeyError) as caught:
             self.pey.create_qr(100, 600, "", 1, None)
         self.assertEqual(caught.exception.fail, p.Fail.UNKNOWN_RESULT)
+
+
+class EnvTests(unittest.TestCase):
+    def test_env_files(self) -> None:
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ):
+            first = Path(folder) / "uno.env"
+            second = Path(folder) / "dos.env"
+            # Con BOM, como lo guardan algunos editores de Windows.
+            first.write_text("PEY-API-KEY-PRUEBA=primero\nPEY_TEST_URL=a$b\n",
+                             encoding="utf-8-sig")
+            second.write_text('PEY-API-KEY-PRUEBA="segundo"\n'
+                              "PEY-API-KEY-OTRA=otro\nPEY_TEST_SET=archivo\n",
+                              encoding="utf-8")
+            os.environ["PEY_TEST_SET"] = "entorno"
+            files = (first, second, Path(folder) / "no-existe.env")
+            load_env(files)
+            self.assertEqual(
+                [os.environ[n] for n in ("PEY-API-KEY-PRUEBA", "PEY_TEST_URL",
+                                         "PEY-API-KEY-OTRA", "PEY_TEST_SET")],
+                ["primero", "a$b", "otro", "entorno"])
+            self.assertEqual(token_names(files),
+                             ["PEY-API-KEY-OTRA", "PEY-API-KEY-PRUEBA"])
 
 
 class HttpTests(unittest.TestCase):

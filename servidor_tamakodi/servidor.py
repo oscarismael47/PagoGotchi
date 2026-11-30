@@ -4,7 +4,8 @@
     py servidor.py nuevo-gateway --nombre "Mercado"
     py servidor.py servir
 
-Por defecto Pey es simulado y solo escucha en esta computadora.
+Por defecto Pey es simulado y solo escucha en esta computadora. Con Pey real,
+las variables se leen del entorno o de un archivo .env.
 """
 
 from __future__ import annotations
@@ -23,11 +24,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from dotenv import dotenv_values, load_dotenv
+
 from base import Base
 from pey import PeyReal, PeySimulado
 from servicio import Service
 
-DEFAULT_DB = Path(__file__).resolve().parent / "datos" / "tamakodi.sqlite3"
+HERE = Path(__file__).resolve().parent
+DEFAULT_DB = HERE / "datos" / "tamakodi.sqlite3"
+# Si una variable esta en varios sitios gana el entorno y luego el primero.
+ENV_FILES = (HERE / ".env", HERE.parent / ".env")
 MAX_BODY = 64 * 1024
 MAX_FRAMES = 16
 MAX_WAIT = 25.0
@@ -143,14 +149,32 @@ def run_ticks(service: Service, stop: threading.Event) -> None:
             log.exception("fallo la tarea periodica")
 
 
+def load_env(files=ENV_FILES) -> None:
+    """Carga los .env sin reemplazar lo que ya esta en el entorno."""
+    for path in files:
+        load_dotenv(path, override=False, interpolate=False, encoding="utf-8-sig")
+
+
+def token_names(files=ENV_FILES) -> list[str]:
+    """Nombres (nunca valores) de las variables de los .env que parecen tokens."""
+    names = {name for path in files if path.is_file()
+             for name in dotenv_values(path, encoding="utf-8-sig")}
+    return sorted(n for n in names if "PEY" in n.upper() and "KEY" in n.upper())
+
+
 def serve(args, base: Base) -> None:
     if args.pey == "real":
-        key = os.environ.get("PEY_API_KEY", "")
+        load_env()
+        key = os.environ.get(args.variable, "").strip()
         if not key:
-            sys.exit("Define la variable de entorno PEY_API_KEY.")
+            # No se repite lo escrito: alguien podria poner ahi el token.
+            found = ", ".join(token_names()) or "ninguna"
+            sys.exit("No se encontro el token de Pey. Indica con --variable el "
+                     f"nombre de la variable. En .env hay: {found}")
         pey = PeyReal(key, os.environ.get("PEY_SUCCESS_URL", "https://pey.mx"),
                       os.environ.get("PEY_BACK_URL", "https://pey.mx"))
         print("ATENCION: Pey REAL. Cada cobro y cada cuenta registrada son reales.")
+        print(f"Token tomado de la variable {args.variable}")
     else:
         pey = PeySimulado()
         print("Pey simulado: no se crea ningun cobro real.")
@@ -179,6 +203,8 @@ def main() -> None:
     run.add_argument("--host", default="127.0.0.1")
     run.add_argument("--port", type=int, default=8200)
     run.add_argument("--pey", choices=["simulado", "real"], default="simulado")
+    run.add_argument("--variable", default="PEY_API_KEY",
+                     help="nombre de la variable con el token de Pey (no el token)")
     device = commands.add_parser("nuevo-equipo", help="Da de alta un TamaKodi")
     device.add_argument("--nombre", required=True)
     device.add_argument("--principal", action="store_true",

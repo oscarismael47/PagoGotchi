@@ -19,8 +19,8 @@ en un mapa y nunca llama a Pey.
 
 ## Probarlo
 
-Requiere Python (probado con 3.14) y la biblioteca `cryptography`. Desde esta
-carpeta:
+Requiere Python (probado con 3.14) y las bibliotecas `cryptography` y
+`python-dotenv`. Desde esta carpeta:
 
 ```powershell
 py -m pip install -r requirements.txt
@@ -49,7 +49,7 @@ py servidor.py servir
 | `desactivar ID` / `activar ID` | Deja de atender un equipo perdido, o lo recupera |
 | `quitar-cuenta ID` | Permite que el equipo registre otra cuenta |
 | `url-aviso` | Ruta secreta para configurar los avisos en Pey |
-| `servir [--host] [--port] [--pey simulado\|real]` | Inicia en `127.0.0.1:8200` con Pey simulado |
+| `servir [--host] [--port] [--pey simulado\|real] [--variable N]` | Inicia en `127.0.0.1:8200` con Pey simulado |
 
 Los datos quedan en `datos/tamakodi.sqlite3`, fuera de Git. **Contiene las claves
 de los equipos:** limita quién lo lee y haz respaldos. Con `--base RUTA`, antes
@@ -57,10 +57,24 @@ del comando, se usa otro archivo.
 
 ### Pey real
 
+El token se lee de un archivo `.env`, en la raíz del repositorio o en esta
+carpeta (ambos excluidos de Git). Con `--variable` se elige la variable; sin la
+opción se usa `PEY_API_KEY`. Una variable ya definida en la terminal tiene
+prioridad sobre el archivo.
+
 ```powershell
-$env:PEY_API_KEY = "tu token"
-py servidor.py servir --pey real
+py servidor.py servir --host 0.0.0.0 --pey real --variable PEY-API-KEY-DEVELOPER
 ```
+
+Con [uv](https://docs.astral.sh/uv/), sin instalar nada aparte, desde la raíz
+del repositorio:
+
+```powershell
+uv run --python 3.14 --with-requirements servidor_tamakodi/requirements.txt servidor_tamakodi/servidor.py servir --host 0.0.0.0 --pey real --variable PEY-API-KEY-DEVELOPER
+```
+
+`--python 3.14` usa el intérprete que el firewall de la computadora de pruebas ya
+permite en redes privadas. En otra computadora, permite el que uses.
 
 En este modo **cada cobro y cada cuenta registrada son reales**. Antes de usarlo
 con equipos de terceros hay que confirmar con Pey que sus condiciones lo
