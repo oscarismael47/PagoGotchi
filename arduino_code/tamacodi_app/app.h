@@ -8,43 +8,52 @@
 
 enum class Screen : uint8_t {
   HOME,
-  QR_AMOUNT,
-  QR_WAIT,
-  QR_SHOW,
+  QR_AMOUNT,  // tambien para el enlace de pago (kind)
+  QR_WAIT,    // creando un cobro de cualquier tipo
+  QR_SHOW,    // QR o enlace en pantalla, esperando el pago
   SUCCESS,
   PHONE_NUMBER,
   PHONE_AMOUNT,
   PHONE_CONFIRM,
+  PHONE_WAIT,  // solicitud enviada, esperando el pago
   HISTORY,
   RECORD,
-  CLIENTS,
-  CLIENT,
-  CLIENT_ADD,
   REPORTS,
   SETTINGS,
   GOAL,
-  INFO
+  INFO,
+  SYNC
 };
 
 // Pregunta pendiente de confirmar con una segunda tecla.
-enum class Confirm : uint8_t { NONE, PAID, CANCEL, CLEAR_DEMO };
+enum class Confirm : uint8_t { NONE, PAID, CANCEL, CLEAR_DEMO, FREE_AMOUNT };
 
 constexpr uint8_t ROWS_PER_PAGE = 5;
 constexpr uint8_t REPORT_PAGES = 3;
+constexpr uint8_t SETTINGS_ROWS = 7;
 
 struct AppState {
   Screen screen = Screen::HOME;
+  PayType kind = PayType::QR;  // cobro en curso
   uint32_t amount = 0;
   char phone[PHONE_DIGITS + 1] = "";
-  char contact[24] = "";  // cliente o telefono del cobro en curso
   uint8_t page = 0;
   uint32_t recordId = 0;
-  size_t clientIndex = 0;
   Confirm confirm = Confirm::NONE;
+  uint32_t secondsLeft = 0;  // vigencia restante del cobro en pantalla
   uint32_t lastCents = 0;
   bool lastSaved = false;
+  bool lastConfirmed = false;  // el pago lo confirmo Pey
   PayStatus lastStatus = PayStatus::PAID;
-  Settings settings = {false, DEFAULT_GOAL_CENTS};
+  // Conciliacion
+  bool syncBusy = false;
+  bool syncOk = false;
+  uint16_t syncSettled = 0;
+  uint16_t syncAdded = 0;
+  uint32_t syncTodayCount = 0;
+  uint32_t syncTodayCents = 0;
+  char syncError[32] = "";
+  Settings settings = {false, DEFAULT_GOAL_CENTS, DEFAULT_VALID_MINUTES};
   Summary summary = {};
   uint8_t satiety = 60;  // 0 a 100: baja con el tiempo y sube al cobrar
 };

@@ -14,6 +14,15 @@ constexpr uint32_t MAX_AMOUNT_CENTS = 99999999;
 constexpr uint32_t DEFAULT_GOAL_CENTS = 50000;
 constexpr uint8_t PHONE_DIGITS = 10;
 
+// Vigencia de los cobros (Pey exige al menos 6 minutos).
+constexpr uint8_t DEFAULT_VALID_MINUTES = 10;
+constexpr uint32_t CHECK_EVERY_MS = 6000;     // consulta del pago
+constexpr uint32_t CHECK_SLOW_MS = 20000;     // tras el limite de llamadas
+constexpr uint32_t FINAL_CHECK_SECONDS = 60;  // espera maxima tras vencer
+constexpr uint32_t LINK_WATCH_SECONDS = 600;  // el enlace no vence en Pey
+// Al conciliar solo se agregan pagos de los ultimos 7 dias.
+constexpr uint32_t SYNC_ADD_SECONDS = 7UL * 86400;
+
 // Centro de Mexico: UTC-6 sin horario de verano.
 constexpr char TIME_ZONE[] = "CST6";
 constexpr int32_t TIME_OFFSET_SECONDS = -6 * 3600;

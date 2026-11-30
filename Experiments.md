@@ -173,3 +173,62 @@ La solicitud se envía por HTTPS a través de Wi‑Fi a `POST https://api.pey.mx
 
 El código y las instrucciones de uso están en
 [`arduino_code/tamacodi_app`](./arduino_code/tamacodi_app/README.md).
+
+### Octava prueba. QR de cobro por LoRa a través de un gateway, sin Wi‑Fi en TamaCoDi
+
+**Objetivo:** Generar el QR de cobro sin que TamaCoDi tenga acceso a Wi‑Fi, apoyándose en una segunda Heltec ESP32 LoRa 32 V4 con internet que reciba la solicitud por LoRa, consulte la API de Pey y devuelva el QR.
+
+**Actividades:**
+1. Crear el gateway en `arduino_code/tamacodi_gateway`, con conexión Wi‑Fi, solicitud a Pey y estado en la pantalla OLED.
+2. Cambiar la aplicación TamaCoDi para pedir el cobro por LoRa, retirando de ella el Wi‑Fi y el token de Pey.
+3. Definir un protocolo con mensajes firmados con una clave compartida, envío del `qrString` en partes, reintentos y sin cobros duplicados al repetir una solicitud.
+4. Sincronizar la hora de TamaCoDi desde el gateway y mostrar en pantalla la señal y el avance de la transferencia.
+5. Probar el enlace con una respuesta de prueba de 520 caracteres, sin llamar a Pey.
+6. Generar un cobro real de monto pequeño, escanear el QR y comprobar monto y concepto.
+7. Probar el comportamiento con el gateway apagado o sin Wi‑Fi, y repetir las pruebas a distintas distancias.
+
+**Resultado esperado:**
+
+TamaCoDi muestra un QR de cobro de Pey obtenido únicamente por LoRa, en pocos segundos, y avisa con claridad cuando el gateway no está disponible.
+
+**Resultado obtenido (29/11/2026):**
+
+La prueba del enlace sin llamar a Pey se completó 3 de 3 veces: 520 caracteres en 3 partes, 4.1 s cada vez, sin reintentos, con RSSI de alrededor de -47 dBm y las placas cercanas. El gateway reportó Wi‑Fi, token y hora disponibles. Después se confirmó que el flujo completo por LoRa funcionó con un cobro real. Quedan por probar las fallas del gateway y el alcance.
+
+**Nota de arquitectura:**
+
+Los mensajes van firmados con HMAC-SHA256, pero no cifrados. La radio usa 915 MHz, SF9 y 125 kHz. La confirmación del pago sigue siendo manual.
+
+El protocolo y las instrucciones de carga están en
+[`arduino_code/tamacodi_gateway`](./arduino_code/tamacodi_gateway/README.md).
+
+### Novena prueba. Funciones de la API de Pey: confirmación de pagos, cobro por teléfono, enlaces, conciliación y cuentas
+
+**Objetivo:** Aprovechar la API de Pey para que TamaCoDi confirme los pagos automáticamente y amplíe las formas de cobro, manteniendo la comunicación por LoRa a través del gateway.
+
+**Actividades:**
+1. Confirmación automática: consultar `GET /transaction/codi/qr/{id}` mientras el QR está en pantalla y celebrar el pago.
+2. Mejorar el QR con vigencia configurable, concepto, número de referencia y monto libre.
+3. Cobro por teléfono real con `POST /codi/pn` y consulta del pago con `GET /transaction/{id}`.
+4. Conciliar los cobros con `GET /transaction/api-key`.
+5. Crear enlaces de pago con `/payment-link`, mostrarlos como QR y consultar su estado.
+6. Registrar y consultar cuentas bancarias (CLABE) desde la computadora con `scripts/pey_cuentas.py`.
+7. Probar todo el protocolo por LoRa con respuestas simuladas, sin llamar a Pey.
+8. Probar cada función contra Pey con montos pequeños: pago confirmado, vencimiento, cancelación, cobro por teléfono, enlace y conciliación.
+
+**Resultado esperado:**
+
+TamaCoDi crea cobros por QR, teléfono o enlace, avisa por sí solo cuando se pagan y mantiene su historial de acuerdo con Pey.
+
+**Resultado obtenido (29/11/2026):**
+
+La prueba del protocolo con respuestas simuladas completó 7 de 7 pasos: las consultas tardaron menos de 1 s, el QR de 520 caracteres 4.3 s y la conciliación de 16 pagos 8.3 s, con las placas cercanas. Las pantallas nuevas se revisaron con vistas de ejemplo y se validó la comprobación local de la CLABE. Después se confirmó que funcionaron contra Pey real la confirmación automática del pago, el cobro por teléfono, el enlace de pago, la conciliación y el vencimiento (actividad 8). Falta registrar una cuenta bancaria.
+
+**Nota de arquitectura:**
+
+No se usa servidor ni webhooks: el gateway consulta a Pey cuando TamaCoDi lo pide, cada 6 s mientras hay un cobro en pantalla. Pey no ofrece anular un cobro, por lo que cancelar solo cambia el registro local. El protocolo LoRa pasó a la versión 2. Después de la prueba se retiró el menú Clientes.
+
+El uso está en
+[`arduino_code/tamacodi_app`](./arduino_code/tamacodi_app/README.md) y el protocolo en
+[`arduino_code/tamacodi_gateway`](./arduino_code/tamacodi_gateway/README.md).
+

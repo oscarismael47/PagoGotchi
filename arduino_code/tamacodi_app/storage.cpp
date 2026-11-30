@@ -11,27 +11,20 @@ namespace {
 constexpr char DIR_PATH[] = "/tamacodi";
 constexpr char REAL_PATH[] = "/tamacodi/cobros.csv";
 constexpr char DEMO_PATH[] = "/tamacodi/demo.csv";
-constexpr char CLIENTS_PATH[] = "/tamacodi/clientes.csv";
-constexpr char DEMO_CLIENTS_PATH[] = "/tamacodi/demo_clientes.csv";
 constexpr size_t MAX_RECORDS = 1500;
-constexpr size_t MAX_CLIENTS = 60;
 constexpr size_t MAX_UNSAVED = 20;
+constexpr uint8_t CSV_FIELDS = 9;
+constexpr uint32_t SAME_PAYMENT_SECONDS = 86400;
 
 SPIClass* bus = nullptr;
 Record* records = nullptr;
 size_t recordsUsed = 0;
-Contact clients[MAX_CLIENTS];
-size_t clientsUsed = 0;
 bool ready = false;
 bool demoMode = false;
 uint32_t nextId = 1;
 uint32_t sessionFirstId = 1;  // sin hora, "hoy" son los cobros de esta sesion
 
 const char* recordsPath() { return demoMode ? DEMO_PATH : REAL_PATH; }
-
-const char* clientsPath() {
-  return demoMode ? DEMO_CLIENTS_PATH : CLIENTS_PATH;
-}
 
 void push(const Record& record) {
   if (recordsUsed == MAX_RECORDS) {
@@ -49,26 +42,45 @@ Record* findById(uint32_t id) {
   return nullptr;
 }
 
-// Linea: id,fecha,tipo,centavos,estado,contacto
-bool parseRecord(const String& line, Record& record) {
-  unsigned long id = 0, epoch = 0, cents = 0;
-  char type[8] = "";
-  char status[12] = "";
-  char contact[24] = "";
-  const int fields =
-      sscanf(line.c_str(), "%lu,%lu,%7[^,],%lu,%11[^,\r],%23[^\r\n]", &id,
-             &epoch, type, &cents, status, contact);
-  if (fields < 5 || id == 0 || cents > MAX_AMOUNT_CENTS) return false;
+// Sin comas ni saltos de linea para no romper el CSV.
+void sanitize(char* text) {
+  for (char* c = text; *c; ++c) {
+    if (*c == ',' || *c == '\n' || *c == '\r') *c = ' ';
+  }
+}
+
+// Linea: id,fecha,tipo,centavos,estado,contacto,idPey,idPago,vence
+// Las lineas anteriores tienen solo los primeros seis campos.
+bool parseRecord(String line, Record& record) {
+  line.trim();
+  String fields[CSV_FIELDS];
+  uint8_t count = 0;
+  int start = 0;
+  while (count < CSV_FIELDS) {
+    const int end = line.indexOf(',', start);
+    fields[count++] =
+        end < 0 ? line.substring(start) : line.substring(start, end);
+    if (end < 0) break;
+    start = end + 1;
+  }
+  if (count < 5) return false;
   record = {};
-  record.id = id;
-  record.epoch = epoch;
-  record.cents = cents;
-  record.type = strcmp(type, "TEL") == 0 ? PayType::PHONE : PayType::QR;
-  record.status = strcmp(status, "PAGADO") == 0      ? PayStatus::PAID
-                  : strcmp(status, "PENDIENTE") == 0 ? PayStatus::PENDING
-                                                     : PayStatus::CANCELED;
+  record.id = strtoul(fields[0].c_str(), nullptr, 10);
+  record.epoch = strtoul(fields[1].c_str(), nullptr, 10);
+  record.cents = strtoul(fields[3].c_str(), nullptr, 10);
+  if (record.id == 0 || record.cents > MAX_AMOUNT_CENTS) return false;
+  record.type = fields[2] == "TEL"      ? PayType::PHONE
+                : fields[2] == "ENLACE" ? PayType::LINK
+                                        : PayType::QR;
+  record.status = fields[4] == "PAGADO"      ? PayStatus::PAID
+                  : fields[4] == "PENDIENTE" ? PayStatus::PENDING
+                  : fields[4] == "VENCIDO"   ? PayStatus::EXPIRED
+                                             : PayStatus::CANCELED;
   record.saved = true;
-  strlcpy(record.contact, contact, sizeof(record.contact));
+  strlcpy(record.contact, fields[5].c_str(), sizeof(record.contact));
+  strlcpy(record.peyId, fields[6].c_str(), sizeof(record.peyId));
+  strlcpy(record.txId, fields[7].c_str(), sizeof(record.txId));
+  record.expires = strtoul(fields[8].c_str(), nullptr, 10);
   return true;
 }
 
@@ -80,10 +92,12 @@ bool appendLine(const Record& record) {
     return false;
   }
   const size_t written = file.printf(
-      "%lu,%lu,%s,%lu,%s,%s\n", static_cast<unsigned long>(record.id),
+      "%lu,%lu,%s,%lu,%s,%s,%s,%s,%lu\n",
+      static_cast<unsigned long>(record.id),
       static_cast<unsigned long>(record.epoch), payTypeName(record.type),
       static_cast<unsigned long>(record.cents), payStatusName(record.status),
-      record.contact);
+      record.contact, record.peyId, record.txId,
+      static_cast<unsigned long>(record.expires));
   file.close();
   if (written == 0) ready = false;
   return written > 0;
@@ -100,7 +114,7 @@ void loadRecords() {
     const String line = file.readStringUntil('\n');
     Record record;
     if (!parseRecord(line, record)) continue;
-    // Una linea posterior con el mismo id actualiza el estado.
+    // Una linea posterior con el mismo id actualiza el cobro.
     Record* existing = findById(record.id);
     if (existing) {
       *existing = record;
@@ -113,36 +127,16 @@ void loadRecords() {
   sessionFirstId = nextId;
 }
 
-void loadClients() {
-  clientsUsed = 0;
-  if (!ready) return;
-  File file = SD.open(clientsPath(), FILE_READ);
-  if (!file) {
-    file = SD.open(clientsPath(), FILE_WRITE);
-    if (file) {
-      file.println("nombre,telefono");
-      file.close();
-    }
-    return;
-  }
-  while (file.available() && clientsUsed < MAX_CLIENTS) {
-    const String line = file.readStringUntil('\n');
-    char name[20] = "";
-    char phone[11] = "";
-    if (sscanf(line.c_str(), "%19[^,],%10[0-9]", name, phone) != 2) continue;
-    if (strlen(phone) != PHONE_DIGITS) continue;
-    strlcpy(clients[clientsUsed].name, name, sizeof(clients[0].name));
-    strlcpy(clients[clientsUsed].phone, phone, sizeof(clients[0].phone));
-    ++clientsUsed;
-  }
-  file.close();
-}
-
 int32_t localDay(uint32_t epoch) {
   return (static_cast<int64_t>(epoch) + TIME_OFFSET_SECONDS) / 86400;
 }
 
 }  // namespace
+
+uint32_t nowEpoch() {
+  const time_t now = time(nullptr);
+  return now > 1700000000 ? static_cast<uint32_t>(now) : 0;
+}
 
 const char* payStatusName(PayStatus status) {
   switch (status) {
@@ -150,22 +144,28 @@ const char* payStatusName(PayStatus status) {
       return "PAGADO";
     case PayStatus::PENDING:
       return "PENDIENTE";
+    case PayStatus::EXPIRED:
+      return "VENCIDO";
     default:
       return "CANCELADO";
   }
 }
 
 const char* payTypeName(PayType type) {
-  return type == PayType::PHONE ? "TEL" : "QR";
+  switch (type) {
+    case PayType::PHONE:
+      return "TEL";
+    case PayType::LINK:
+      return "ENLACE";
+    default:
+      return "QR";
+  }
 }
 
 bool storageBegin(SPIClass& spi, bool demo) {
   bus = &spi;
   demoMode = demo;
   records = static_cast<Record*>(ps_malloc(MAX_RECORDS * sizeof(Record)));
-  if (!records) {
-    records = static_cast<Record*>(malloc(MAX_RECORDS * sizeof(Record)));
-  }
   if (!records) return false;
   return storageMount();
 }
@@ -174,7 +174,7 @@ bool storageMount() {
   if (!bus || !records) return false;
 
   // Los cobros que no se pudieron escribir se conservan para guardarlos.
-  Record pending[MAX_UNSAVED];
+  static Record pending[MAX_UNSAVED];
   size_t pendingCount = 0;
   for (size_t i = 0; i < recordsUsed && pendingCount < MAX_UNSAVED; ++i) {
     if (!records[i].saved) pending[pendingCount++] = records[i];
@@ -187,11 +187,19 @@ bool storageMount() {
   if (!ready) return false;
 
   loadRecords();
-  loadClients();
   for (size_t i = 0; i < pendingCount; ++i) {
-    pending[i].id = nextId++;
+    Record* existing = findById(pending[i].id);
+    // Si ya existia en la tarjeta, es una actualizacion; si no, es nuevo.
+    if (!existing || strcmp(existing->peyId, pending[i].peyId) != 0) {
+      pending[i].id = nextId++;
+      existing = nullptr;
+    }
     pending[i].saved = appendLine(pending[i]);
-    push(pending[i]);
+    if (existing) {
+      *existing = pending[i];
+    } else {
+      push(pending[i]);
+    }
   }
   return ready;
 }
@@ -204,20 +212,14 @@ uint32_t storageSizeMb() {
 
 void storageSetDemo(bool demo) {
   demoMode = demo;
+  recordsUsed = 0;  // no mezclar los cobros de un modo con el otro
   loadRecords();
-  loadClients();
 }
 
 bool storageClearDemo() {
   if (!ready) return false;
   if (SD.exists(DEMO_PATH) && !SD.remove(DEMO_PATH)) return false;
-  if (SD.exists(DEMO_CLIENTS_PATH) && !SD.remove(DEMO_CLIENTS_PATH)) {
-    return false;
-  }
-  if (demoMode) {
-    loadRecords();
-    loadClients();
-  }
+  if (demoMode) loadRecords();
   return true;
 }
 
@@ -229,37 +231,79 @@ const Record& recordNewest(size_t index) {
 
 const Record* recordById(uint32_t id) { return findById(id); }
 
+const Record* recordByTx(const char* txId) {
+  if (!txId[0]) return nullptr;
+  for (size_t i = recordsUsed; i > 0; --i) {
+    if (strcmp(records[i - 1].txId, txId) == 0) return &records[i - 1];
+  }
+  return nullptr;
+}
+
+const Record* recordByPeyId(const char* peyId) {
+  if (!peyId[0]) return nullptr;
+  for (size_t i = recordsUsed; i > 0; --i) {
+    if (strcmp(records[i - 1].peyId, peyId) == 0) return &records[i - 1];
+  }
+  return nullptr;
+}
+
+const Record* recordUnlinked(uint32_t cents, uint32_t epoch) {
+  for (size_t i = recordsUsed; i > 0; --i) {
+    const Record& record = records[i - 1];
+    if (record.status != PayStatus::PAID || record.peyId[0] ||
+        record.txId[0] || record.cents != cents || !record.epoch) {
+      continue;
+    }
+    const uint32_t apart = record.epoch > epoch ? record.epoch - epoch
+                                                : epoch - record.epoch;
+    if (apart < SAME_PAYMENT_SECONDS) return &record;
+  }
+  return nullptr;
+}
+
+uint32_t recordNextId() { return nextId; }
+
 bool recordAdd(Record& record) {
   if (!records) return false;
   if (!ready) storageMount();
-  const time_t now = time(nullptr);
-  record.epoch = now > 1700000000 ? static_cast<uint32_t>(now) : 0;
+  if (!record.epoch) record.epoch = nowEpoch();
   record.id = nextId++;
-  // Sin comas ni saltos de linea para no romper el CSV.
-  for (char* c = record.contact; *c; ++c) {
-    if (*c == ',' || *c == '\n' || *c == '\r') *c = ' ';
-  }
+  sanitize(record.contact);
+  sanitize(record.peyId);
+  sanitize(record.txId);
   record.saved = appendLine(record);
   push(record);
   return record.saved;
 }
 
+bool recordUpdate(const Record& changed) {
+  if (!findById(changed.id)) return false;
+  Record updated = changed;
+  sanitize(updated.txId);
+  if (!ready) storageMount();
+  updated.saved = appendLine(updated);
+  // Aunque la tarjeta falle, el estado nuevo queda en memoria.
+  Record* record = findById(updated.id);
+  if (record) {
+    *record = updated;
+  } else {
+    push(updated);
+  }
+  return updated.saved;
+}
+
 bool recordSetStatus(uint32_t id, PayStatus status) {
-  Record* record = findById(id);
+  const Record* record = findById(id);
   if (!record) return false;
   Record updated = *record;
   updated.status = status;
-  if (!appendLine(updated)) return false;
-  updated.saved = true;
-  *record = updated;
-  return true;
+  return recordUpdate(updated);
 }
 
 Summary recordSummary() {
   Summary summary = {};
-  const time_t now = time(nullptr);
-  const bool dated = now > 1700000000;
-  const int32_t today = dated ? localDay(now) : 0;
+  const uint32_t now = nowEpoch();
+  const int32_t today = now ? localDay(now) : 0;
 
   for (size_t i = 0; i < recordsUsed; ++i) {
     const Record& record = records[i];
@@ -274,12 +318,14 @@ Summary recordSummary() {
     summary.xp += 20 + min<uint32_t>(record.cents / 1000, 100);
     if (record.type == PayType::PHONE) {
       ++summary.phonePaid;
+    } else if (record.type == PayType::LINK) {
+      ++summary.linkPaid;
     } else {
       ++summary.qrPaid;
     }
 
     int32_t age = -1;
-    if (dated && record.epoch) {
+    if (now && record.epoch) {
       age = today - localDay(record.epoch);
     } else if (record.id >= sessionFirstId) {
       age = 0;
@@ -293,40 +339,12 @@ Summary recordSummary() {
   return summary;
 }
 
-size_t clientCount() { return clientsUsed; }
-
-const Contact& clientAt(size_t index) { return clients[index]; }
-
-bool clientAdd(const char* phone) {
-  if (!ready || clientsUsed >= MAX_CLIENTS || strlen(phone) != PHONE_DIGITS) {
-    return false;
-  }
-  for (size_t i = 0; i < clientsUsed; ++i) {
-    if (strcmp(clients[i].phone, phone) == 0) return false;
-  }
-  Contact client = {};
-  snprintf(client.name, sizeof(client.name), "Cliente %u",
-           static_cast<unsigned>(clientsUsed + 1));
-  strlcpy(client.phone, phone, sizeof(client.phone));
-
-  File file = SD.open(clientsPath(), FILE_APPEND);
-  if (!file) {
-    ready = false;
-    return false;
-  }
-  // Salto inicial por si el archivo se edito sin salto de linea final; las
-  // lineas vacias se ignoran al leer.
-  const bool ok = file.printf("\n%s,%s", client.name, client.phone) > 0;
-  file.close();
-  if (ok) clients[clientsUsed++] = client;
-  return ok;
-}
-
-void settingsLoad(Settings& settings, bool tokenConfigured) {
+void settingsLoad(Settings& settings) {
   Preferences preferences;
   preferences.begin("tamacodi", false);
-  settings.demo = preferences.getBool("demo", !tokenConfigured);
+  settings.demo = preferences.getBool("demo", false);
   settings.goalCents = preferences.getUInt("goal", DEFAULT_GOAL_CENTS);
+  settings.validMinutes = preferences.getUChar("vig", DEFAULT_VALID_MINUTES);
   preferences.end();
 }
 
@@ -335,5 +353,6 @@ void settingsSave(const Settings& settings) {
   preferences.begin("tamacodi", false);
   preferences.putBool("demo", settings.demo);
   preferences.putUInt("goal", settings.goalCents);
+  preferences.putUChar("vig", settings.validMinutes);
   preferences.end();
 }

@@ -9,7 +9,6 @@ enum class Activity : uint8_t {
   CALC,
   PHONE,
   READ,
-  WAVE,
   CHART,
   TOOLS,
   SIGN,
