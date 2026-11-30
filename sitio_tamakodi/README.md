@@ -1,7 +1,7 @@
-# Sitio TamaKodi: cuentas y simulador de la red
+# Sitio TamaKoDi: cuentas y simulador de la red
 
 Continuación de la [décima prueba](../Experiments.md). Muestra cómo crecería
-TamaKodi con muchos equipos, repetidores, gateways y un servidor propio.
+TamaKoDi con muchos equipos, repetidores, gateways y un servidor propio.
 
 > **Es una simulación.** No llama a Pey, no usa ningún token, no se conecta con
 > las placas y los cobros no mueven dinero. Los códigos QR no se pueden escanear.
@@ -21,12 +21,12 @@ cambia el puerto.
 
 | Sección | Qué hace |
 |---|---|
-| Red | Mapa de León con TamaKodi, repetidores, gateways y servidores |
+| Red | Mapa de León con TamaKoDi, repetidores, gateways y servidores |
 | Cuentas | Registra y busca cuentas bancarias; cada una recibe un ID (`CTA-…`) |
-| Equipos | Agrega y busca TamaKodi (`TK-…`) y enlaza cada uno con una cuenta |
+| Equipos | Agrega y busca TamaKoDi (`TK-…`) y enlaza cada uno con una cuenta |
 | Cobros | Total cobrado en la red y por cuenta, y últimos cobros |
 
-Un TamaKodi puede cobrar cuando está enlazado con una cuenta **activa**. Varios
+Un TamaKoDi puede cobrar cuando está enlazado con una cuenta **activa**. Varios
 equipos pueden compartir una cuenta.
 
 ## Usar el mapa
@@ -34,15 +34,15 @@ equipos pueden compartir una cuenta.
 - **Moverte:** arrastra el mapa o usa las flechas.
 - **Acercar:** rueda del ratón, dos dedos, `+` / `−` o los botones. **Centro**
   regresa al inicio y **Ciudad** muestra toda la red.
-- Los TamaKodi **solo aparecen mientras hacen una transacción**, sin moverse, y
+- Los TamaKoDi **solo aparecen mientras hacen una transacción**, sin moverse, y
   desaparecen al terminar. Si buscas uno en espera, un círculo marca su lugar.
   De lejos se ven como puntos de color; al acercarte aparecen la mascota, su
   nombre y el monto.
-- Las casillas de **Mostrar** ocultan o muestran TamaKodi, repetidores, gateways
+- Las casillas de **Mostrar** ocultan o muestran TamaKoDi, repetidores, gateways
   y servidores. La simulación sigue funcionando aunque no se vean.
 - Toca un equipo, antena o servidor, o búscalo por ID o nombre, para ver qué
   hace.
-- **TamaKodi simulados** (100 a 1500) y **Actividad** cambian la carga de la red.
+- **TamaKoDi simulados** (100 a 1500) y **Actividad** cambian la carga de la red.
   **Radio** permite cambiar ancho de banda, canales, alcances y pérdida.
 
 ## Cobros y pagos simulados
@@ -70,7 +70,7 @@ ficticios: el servidor guarda los últimos cuatro dígitos.
 ## Recorrido sugerido para mostrarlo
 
 1. En **Red**, pulsa **Ciudad** para ver toda la red y luego **Centro**.
-2. Toca un TamaKodi que esté cobrando y observa el tipo de cobro, la ruta, la
+2. Toca un TamaKoDi que esté cobrando y observa el tipo de cobro, la ruta, la
    respuesta y el pago. Baja la **Velocidad** o pulsa **Pausar** para explicarlo.
 3. Apaga un gateway cercano y revisa cómo cambian las rutas.
 4. En **Cuentas**, registra una cuenta con la CLABE de ejemplo y apruébala.
@@ -100,7 +100,7 @@ y gateways capaces de recibir los 8 canales a la vez (tus placas solo reciben
 uno). El mapa no considera edificios, cerros ni interiores. Cada equipo se queda
 en un lugar fijo.
 
-La red es una propuesta: el firmware actual comunica **un** TamaKodi con **un**
+La red es una propuesta: el firmware actual comunica **un** TamaKoDi con **un**
 gateway, sin repetidores ni servidor.
 
 ## Mapa
@@ -128,7 +128,7 @@ las antenas y de los obstáculos.
 [semtech]: https://www.semtech.com/uploads/technology/LoRa/lora-and-lorawan.pdf
 
 El firmware actual usa SF9, 125 kHz y 10 dBm, y **no se ha medido su alcance**.
-El simulador empieza con 1.5 km hacia un TamaKodi y 3 km entre antenas. Es un
+El simulador empieza con 1.5 km hacia un TamaKoDi y 3 km entre antenas. Es un
 supuesto optimista para la ciudad, que exige antenas en alto; ambos valores se
 pueden cambiar.
 

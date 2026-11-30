@@ -1,0 +1,65 @@
+// Pines, limites y distribucion de la pantalla.
+// Los pines de la TFT estan en tft_setup.h (deben coincidir con el diagrama
+// hardware/diagrama_conexiones.png).
+#pragma once
+
+#include <Arduino.h>
+
+constexpr uint8_t SD_CS_PIN = 21;  // reset de la OLED, que no se usa aqui
+constexpr uint8_t BOARD_LED_PIN = 35;  // LED de la placa: se deja apagado
+constexpr uint32_t SD_FREQUENCY = 4000000;
+constexpr uint8_t KEYPAD_ROW_PINS[4] = {44, 43, 34, 3};
+constexpr uint8_t KEYPAD_COL_PINS[3] = {4, 15, 16};  // 15 y 16 van soldados
+// Amplificador MAX98357A (I2S).
+constexpr int8_t AUDIO_LRC_PIN = 33;
+constexpr int8_t AUDIO_BCLK_PIN = 47;
+constexpr int8_t AUDIO_DIN_PIN = 48;
+constexpr uint8_t AUDIO_MAX_LEVEL = 5;
+constexpr uint8_t DEFAULT_VOLUME = 1;  // 0 = silencio
+
+constexpr uint32_t MAX_AMOUNT_CENTS = 99999999;
+constexpr uint8_t PHONE_DIGITS = 10;
+
+// Meta semanal de cobros pagados; Tama la propone segun el historial.
+constexpr uint16_t FIRST_WEEKLY_GOAL = 3;
+constexpr uint16_t MAX_WEEKLY_GOAL = 999;
+
+// Vigencia de los cobros (Pey exige al menos 6 minutos).
+constexpr uint8_t DEFAULT_VALID_MINUTES = 10;
+// El servidor avisa los pagos; la consulta del equipo es solo un respaldo.
+constexpr uint32_t CHECK_EVERY_MS = 20000;
+constexpr uint32_t CHECK_SLOW_MS = 40000;  // tras el limite de llamadas
+constexpr uint32_t DEMO_CHECK_MS = 6000;
+constexpr uint32_t FINAL_CHECK_SECONDS = 60;  // espera maxima tras vencer
+constexpr uint32_t LINK_WATCH_SECONDS = 600;  // el enlace no vence en Pey
+// Al conciliar solo se agregan pagos de los ultimos 7 dias.
+constexpr uint32_t SYNC_ADD_SECONDS = 7UL * 86400;
+
+// Centro de Mexico: UTC-6 sin horario de verano.
+constexpr char TIME_ZONE[] = "CST6";
+constexpr int32_t TIME_OFFSET_SECONDS = -6 * 3600;
+
+// Permite pulsar teclas desde el Monitor Serie. Desactivalo fuera de pruebas.
+constexpr bool SERIAL_TEST_KEYS = true;
+
+constexpr uint32_t SLEEP_AFTER_MS = 60000;
+constexpr uint32_t PET_FRAME_MS = 66;
+
+// Pantalla 480 x 320: encabezado, contenido a la izquierda, mascota a la
+// derecha y pie con las teclas disponibles.
+constexpr int16_t SCREEN_W = 480;
+constexpr int16_t SCREEN_H = 320;
+constexpr int16_t HEADER_H = 36;
+constexpr int16_t FOOTER_Y = 296;
+constexpr int16_t CONTENT_X = 8;
+constexpr int16_t CONTENT_Y = 42;
+constexpr int16_t CONTENT_W = 284;
+constexpr int16_t CONTENT_H = 250;
+constexpr int16_t PANEL_X = 298;
+constexpr int16_t PANEL_Y = 42;
+constexpr int16_t PANEL_W = 176;
+constexpr int16_t PANEL_H = 250;
+constexpr int16_t PET_X = 300;
+constexpr int16_t PET_Y = 100;
+constexpr int16_t PET_W = 172;
+constexpr int16_t PET_H = 150;

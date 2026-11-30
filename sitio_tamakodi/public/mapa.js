@@ -507,7 +507,7 @@
       }
     }
 
-    // Un TamaKodi solo aparece mientras hace una transaccion.
+    // Un TamaKoDi solo aparece mientras hace una transaccion.
     function drawDevices(ctx, selected, unit, box, detail) {
       let count = 0;
       for (const device of sim.devices()) {

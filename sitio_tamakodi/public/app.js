@@ -303,7 +303,7 @@
 
     if (node?.type === 'device') {
       const account = () => accountById(node.accountId);
-      content.push(el('h3', {}, `TamaKodi ${node.name}`));
+      content.push(el('h3', {}, `TamaKoDi ${node.name}`));
       field('ID', () => node.id);
       field('Cuenta', () => (account()
         ? `${account().alias} · ${ACCOUNT_STATES[account().status]}` : 'Sin enlazar'));
@@ -377,10 +377,10 @@
     } else {
       content.push(el('h3', {}, 'Toda la red'));
       content.push(el('p', { className: 'note' },
-        'Los TamaKodi aparecen mientras hacen un cobro. Mueve y acerca el mapa, ' +
+        'Los TamaKoDi aparecen mientras hacen un cobro. Mueve y acerca el mapa, ' +
         'y toca cualquier equipo, antena o servidor para ver qué hace.'));
       const counts = () => sim.counts();
-      field('TamaKodi', () => String(counts().devices));
+      field('TamaKoDi', () => String(counts().devices));
       field('Repetidores', () => String(counts().repeaters));
       field('Gateways', () => String(counts().gateways));
       field('Servidores', () => String(counts().servers));
@@ -412,7 +412,7 @@
       const { active, devices } = sim.counts();
       return `${active} de ${devices}`;
     }],
-    ['TamaKodi a la vista', () => String(map?.visibleDevices() ?? 0)],
+    ['TamaKoDi a la vista', () => String(map?.visibleDevices() ?? 0)],
     ['QR · teléfono · enlace', (s) =>
       `${s.kinds.QR} · ${s.kinds.TEL} · ${s.kinds.ENLACE}`],
     ['Cobros entregados', (s) => (s.requested
@@ -508,7 +508,7 @@
 
   for (const [form, path, done] of [
     ['#account-form', '/api/cuentas', (r) => `Cuenta registrada con el ID ${r.id}.`],
-    ['#device-form', '/api/equipos', (r) => `TamaKodi agregado con el ID ${r.id}.`],
+    ['#device-form', '/api/equipos', (r) => `TamaKoDi agregado con el ID ${r.id}.`],
   ]) {
     $(form).onsubmit = async (event) => {
       event.preventDefault();

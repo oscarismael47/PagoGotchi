@@ -1,4 +1,4 @@
-// Motor de la simulacion de la red LoRa de TamaKodi. No usa el DOM.
+// Motor de la simulacion de la red LoRa de TamaKoDi. No usa el DOM.
 //
 // Modelo: la solicitud avanza solo por los repetidores que la acercan a un
 // gateway (cada antena conoce su distancia en saltos). La respuesta regresa por
@@ -197,7 +197,7 @@
       this.backend = backend;
       this.random = random;
       this.options = {
-        // Supuestos: entre antenas altas y hasta un TamaKodi en la mano.
+        // Supuestos: entre antenas altas y hasta un TamaKoDi en la mano.
         range: 3000, handheldRange: 1500, loss: 0.03, maxHops: 4,
         autoCharges: true, activity: 'normal', channels: 8,
         bandwidth: 500000,
@@ -275,7 +275,7 @@
       }
     }
 
-    // Sincroniza los TamaKodi con los equipos registrados en el servidor.
+    // Sincroniza los TamaKoDi con los equipos registrados en el servidor.
     setDevices(list) {
       if (!this.streets.length) return;
       const ids = new Set(list.map((item) => item.id));
@@ -514,7 +514,7 @@
             this.note(node, `Choque: se perdió ${tx.packet.type}`);
             continue;
           }
-          // Las antenas fijas van en alto; un TamaKodi lejano falla mas.
+          // Las antenas fijas van en alto; un TamaKoDi lejano falla mas.
           const mobile = sender.type === 'device' || node.type === 'device';
           // Al limite del alcance se pierde cerca de 1 de cada 3.
           const edge = distance(sender, node) / this.rangeBetween(sender, node);
@@ -556,7 +556,7 @@
       }
     }
 
-    // ------------------------------------------------------------ TamaKodi
+    // ------------------------------------------------------------ TamaKoDi
 
     // Numero ficticio para las solicitudes por telefono.
     samplePhone() {
