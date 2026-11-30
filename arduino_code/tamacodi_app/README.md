@@ -24,7 +24,11 @@ distancia todavia no se ha medido.
 ## Preparacion
 
 1. Cablea segun [el diagrama](../../hardware/diagrama_conexiones.png) y coloca
-   la antena LoRa.
+   la antena LoRa. Las columnas 2 y 3 del teclado van en los GPIO 15 y 16
+   (soldados); con el cableado anterior (47 y 48) no responden. El amplificador
+   MAX98357A se conecta como indica
+   [`tamacodi_audio_test`](../tamacodi_audio_test/README.md), que sirve para
+   revisar el cableado.
 2. Copia `arduino_secrets.h.example` como `arduino_secrets.h` y define
    `TAMA_LINK_KEY`, identica a la del gateway. El archivo esta excluido de Git.
 3. Instala la libreria Heltec ESP32 y `TFT_eSPI`, y activa la
@@ -52,9 +56,9 @@ un cobro en curso). El pie de cada pantalla indica las teclas disponibles.
 | 2 Por telefono | Numero de 10 digitos (sin +52) y monto; envia la **solicitud de cobro CoDi** a ese celular |
 | 3 Enlace de pago | Crea un enlace de Pey (incluye tarjeta si tu cuenta lo permite) y lo muestra como QR |
 | 4 Historial | `1`-`5` abre un cobro; `#` consulta a Pey, `1` lo marca pagado y `0` cancelado |
-| 5 Reportes | Hoy contra la meta, ultimos 7 dias y totales (`#` cambia de vista) |
+| 5 Reportes | Hoy y [meta semanal](#meta-semanal), ultimos 7 dias y totales (`#` cambia de vista) |
 | 6 Conciliar | Actualiza los cobros con los ultimos pagos de Pey |
-| 7 Ajustes | Modo demo, meta, probar gateway, microSD, informacion, borrar datos demo y vigencia (10, 30 o 60 min) |
+| 7 Ajustes | Modo demo, probar gateway, microSD, informacion, borrar datos demo, vigencia (10, 30 o 60 min) y volumen |
 | 0 (inicio) | Acariciar a Tama |
 
 ## Estado de un cobro
@@ -103,6 +107,48 @@ En Ajustes, opcion `1`. Simula todo sin usar el gateway (el cobro "se paga" a lo
 | Apariencia | Brote (niveles 1-2), monio (3-5), audifonos (6-9), corona (10 o mas) |
 | Sueno | Tras 60 s sin teclas, salvo con un cobro en curso |
 
+## Meta semanal
+
+La meta es el **numero de cobros pagados** en la semana, de lunes a domingo. La
+propone Tama; no se puede editar. Se calcula con las semanas anteriores
+registradas en la microSD (hasta 104):
+
+| Semana anterior | Siguiente meta |
+|---|---|
+| Primera vez | 3 cobros |
+| Cumplida | Un poco mas que lo logrado (al menos 1 o un 20 % mas), sin pasar del doble |
+| Entre la mitad y la meta | Igual |
+| Menos de la mitad | Baja 1 o un 20 %, nunca menos de 3 |
+| Sin cobros | Igual |
+
+Por ejemplo, con 5 cobros cada semana la meta pasa de 3 a 6; con 30, sube a 6,
+12, 24 y 31. Tama la anuncia al encender y cada lunes, y celebra al cumplirla.
+Necesita la hora del gateway; sin ella cuenta los cobros desde que se encendio.
+El modo demo calcula su propia meta con sus datos.
+
+## Sonidos
+
+La voz de Tama se genera por codigo, sin archivos: campanitas, pios que se deslizan y trinos. En Ajustes, la opcion `7`
+sube el volumen de 1 a 5, pasa a silencio y vuelve a empezar; inicia en 1.
+
+| Momento | Sonido (nombre en `A`) |
+|---|---|
+| Encender | `saludo` |
+| Pulsar una tecla / despertar a Tama / dormirse | `tecla`, `despierta`, `duerme` |
+| Tama empieza a tener hambre | `hambre` |
+| Acariciar a Tama (`0` en el inicio) | `caricia` |
+| Pedir una segunda confirmacion | `pregunta` |
+| Proponer la meta, revisar la microSD, cambiar el volumen o conciliar sin novedades | `guardado` |
+| QR o enlace en pantalla / solicitud al telefono enviada | `qr listo`, `solicitud enviada` |
+| Consultar un cobro que aun no se paga | `sin pago` |
+| Cobro pagado, subir de nivel o cumplir la meta semanal | `pagado`, `subio de nivel`, `meta cumplida` |
+| Dejar pendiente, cancelar o vencer un cobro | `pendiente`, `cancelado`, `vencido` |
+| Un error | `error` |
+
+Un sonido solo interrumpe a otro si importa igual o mas: pulsar teclas no corta
+el aviso de pago. Las consultas automaticas mientras se espera un pago no
+suenan.
+
 ## Datos en la microSD
 
 | Archivo en `/tamacodi/` | Contenido |
@@ -117,7 +163,8 @@ cobros desde que se encendio. Se cargan en memoria hasta 1500 cobros. Si la
 tarjeta falla, la pantalla lo avisa; los cambios quedan en memoria y se intentan escribir al recuperarla, pero se pierden si se apaga
 antes.
 
-La meta, la vigencia y el modo demo se guardan en la memoria interna.
+La vigencia, el volumen y el modo demo se guardan en la memoria interna. La
+meta no se guarda: se calcula con los cobros.
 
 ## Pruebas por el puerto serie
 
@@ -128,7 +175,8 @@ A 115200 baudios:
 | `T` | Prueba las 7 operaciones por LoRa con respuestas simuladas en el gateway: no llama a Pey ni escribe en la microSD |
 | `V` | Dibuja vistas de ejemplo en memoria y las envia como capturas, sin ejecutar acciones |
 | `S` | Captura de la pantalla actual |
-| `?` | Estado y cuadros por segundo |
+| `A` | Toca el siguiente sonido, sin ejecutar acciones |
+| `?` | Estado, cuadros por segundo y audio |
 | `0`-`9`, `*`, `#`, `H` | Teclas (`H` es mantener `*`) |
 
 Cualquier programa con acceso al puerto USB puede pulsar esas teclas, crear
@@ -148,3 +196,4 @@ las pruebas.
 | `lora_link.cpp` | Radio y firma de mensajes (identico en el gateway) |
 | `storage.cpp` | microSD y ajustes |
 | `keypad.cpp` | Teclado |
+| `audio.cpp` | Sonidos por I2S |

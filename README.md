@@ -66,9 +66,9 @@ webhooks.
 | Por teléfono | Envía una solicitud de cobro CoDi al celular del cliente |
 | Enlace de pago | Crea un enlace de Pey y lo muestra como QR |
 | Historial | Consulta cada cobro y su pago en Pey |
-| Reportes | Ventas del día contra la meta, últimos 7 días y totales |
+| Reportes | Ventas del día, meta semanal de cobros que propone Tama, últimos 7 días y totales |
 | Conciliar | Actualiza pendientes y totales con los pagos que registró Pey |
-| Ajustes | Modo demo, meta, vigencia, prueba del gateway, microSD e información |
+| Ajustes | Modo demo, vigencia, volumen, prueba del gateway, microSD e información |
 
 | Sin gateway disponible | Con gateway en alcance y con internet |
 |---|---|
@@ -87,16 +87,18 @@ Cancelar un cobro en TamaKodi no lo anula en Pey.
 | TFT ILI9488 de 3.5", 480 x 320, SPI | Pantalla; sin touch utilizable | En uso |
 | Teclado matricial 4x4 | Entrada de datos; no se usa la columna A-D | En uso |
 | Módulo lector microSD (3.3 V) | Registro de cobros | En uso |
-| Amplificador MAX98357A | Audio | Pendiente |
+| Amplificador MAX98357A y bocina | Avisos sonoros, con volumen ajustable | En uso |
 | ESP32-WROOM-32 | Primeras pruebas de interfaz | Reemplazada por la Heltec |
 
 ### Conexiones
 
-![Diagrama de conexiones de la Heltec con la TFT, la microSD y el teclado](hardware/diagrama_conexiones.png)
+![Diagrama de conexiones de la Heltec con la TFT, la microSD, el teclado y el amplificador de audio](hardware/diagrama_conexiones.png)
 
 Conecta con la placa apagada. La microSD se alimenta solo con 3.3 V y comparte
-el bus SPI con la pantalla. El gateway no lleva conexiones: solo antena y
-alimentación.
+el bus SPI con la pantalla. Dos columnas del teclado van soldadas a los
+contactos superiores GPIO 15 y 16
+([cómo hacerlo](arduino_code/tamacodi_audio_test/README.md#cableado)). El gateway
+no lleva conexiones: solo antena y alimentación.
 
 ## Inicio rápido
 
@@ -157,6 +159,8 @@ El desarrollo avanza por pruebas. El plan y los resultados de cada una están en
 | 6 y 7 | Aplicación TamaKodi y QR de cobro real por Wi-Fi | [tamacodi_app](arduino_code/tamacodi_app/README.md) |
 | 8 | QR de cobro por LoRa a través del gateway | [tamacodi_gateway](arduino_code/tamacodi_gateway/README.md) |
 | 9 | Confirmación de pagos, cobro por teléfono, enlaces, conciliación y cuentas | [tamacodi_app](arduino_code/tamacodi_app/README.md) |
+| 10 | Servidor, cuentas y red de nodos (por ahora simulada) | [sitio_tamakodi](sitio_tamakodi/README.md) |
+| 11 | Audio con el amplificador MAX98357A | [tamacodi_audio_test](arduino_code/tamacodi_audio_test/README.md), [tamacodi_app](arduino_code/tamacodi_app/README.md#sonidos) |
 
 ## Scripts
 

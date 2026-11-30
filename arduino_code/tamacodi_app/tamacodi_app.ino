@@ -1,9 +1,11 @@
 // TamaKodi: mascota virtual para gestionar cobros.
-// Heltec WiFi LoRa 32 V4 + TFT ILI9488 + teclado matricial + microSD.
+// Heltec WiFi LoRa 32 V4 + TFT ILI9488 + teclado matricial + microSD +
+// amplificador MAX98357A.
 // Los cobros se piden por LoRa a tamacodi_gateway; no usa Wi-Fi.
 #include <TFT_eSPI.h>
 
 #include "app.h"
+#include "audio.h"
 #include "charges.h"
 #include "config.h"
 #include "keypad.h"
@@ -44,7 +46,8 @@ uint32_t lastChatter = 0;
 uint8_t chatterIndex = 0;
 LinkStatus shownLink = LinkStatus::STARTING;
 bool shownSd = false;
-bool shownTime = false;
+int32_t shownWeek = -1;
+int32_t proposedWeek = -1;  // semana cuya meta ya propuso Tama
 uint32_t petFrameMs = 0;  // diagnostico de la animacion
 uint16_t petFrames = 0;
 uint16_t petFps = 0;
@@ -111,8 +114,6 @@ const char* defaultLine() {
     case Screen::SETTINGS:
     case Screen::INFO:
       return "Ajustemos tuercas";
-    case Screen::GOAL:
-      return "Apunta alto!";
     case Screen::SYNC:
       return "Cuadrando cuentas";
     default:
@@ -131,7 +132,6 @@ Activity activityFor(Screen screen) {
   switch (screen) {
     case Screen::QR_AMOUNT:
     case Screen::PHONE_AMOUNT:
-    case Screen::GOAL:
       return Activity::CALC;
     case Screen::QR_WAIT:
     case Screen::SYNC:
@@ -182,22 +182,27 @@ void go(Screen screen) {
 }
 
 void fail(const char* message) {
+  audioPlay(Sfx::ERROR);
   petReact(Reaction::ERROR);
   say(message, 3500);
 }
 
 // Reaccion de Tama a un cobro pagado.
-void feed(uint8_t levelBefore) {
+void feed(const Progress& before) {
   state.satiety = min(100, state.satiety + SATIETY_PER_PAYMENT);
   petSetHungry(isHungry());
   uiDrawStats(state);
   petReact(Reaction::FEED);
-  const uint8_t level = petLevel(state.summary.xp);
-  if (level > levelBefore) {
-    say("Subi a nivel " + String(level) + "!", 6000);
-  } else if (state.summary.todayCents >= state.settings.goalCents) {
-    say("Meta del dia cumplida!", 6000);
+  const Progress after = progressOf(state.summary);
+  Sfx sound = Sfx::PAID;
+  if (after.goalMet && !before.goalMet) {
+    sound = Sfx::GOAL;
+    say("Meta semanal cumplida!", 6000);
+  } else if (after.level > before.level) {
+    sound = Sfx::LEVEL_UP;
+    say("Subi a nivel " + String(after.level) + "!", 6000);
   }
+  audioPlay(sound);
 }
 
 // --------------------------------------------------------------- Cobros
@@ -225,7 +230,7 @@ void backFromWait() {
 
 // Muestra el resultado del cobro en curso.
 void showResult(PayStatus status, uint32_t cents, bool saved,
-                bool confirmed, uint8_t levelBefore) {
+                bool confirmed, const Progress& before) {
   chargesCancel();
   state.lastStatus = status;
   state.lastCents = cents;
@@ -233,13 +238,21 @@ void showResult(PayStatus status, uint32_t cents, bool saved,
   state.lastConfirmed = confirmed;
   refreshSummary();
   go(Screen::SUCCESS);
-  if (status == PayStatus::PAID) feed(levelBefore);
+  if (status == PayStatus::PAID) {
+    feed(before);
+  } else if (status == PayStatus::EXPIRED) {
+    audioPlay(Sfx::EXPIRED);
+  } else if (status == PayStatus::CANCELED) {
+    audioPlay(Sfx::CANCELED);
+  } else {
+    audioPlay(Sfx::PENDING);
+  }
   if (!saved) say("Ojo! No pude guardarlo", 6000);
 }
 
 // Decision de la persona sobre el cobro en pantalla.
 void finishCharge(PayStatus status) {
-  const uint8_t levelBefore = petLevel(state.summary.xp);
+  const Progress before = progressOf(state.summary);
   bool saved = true;
   if (status == PayStatus::PENDING) {
     const Record* record = recordById(state.recordId);
@@ -247,7 +260,7 @@ void finishCharge(PayStatus status) {
   } else {
     saved = recordSetStatus(state.recordId, status);
   }
-  showResult(status, state.amount, saved, false, levelBefore);
+  showResult(status, state.amount, saved, false, before);
 }
 
 void startWatching() {
@@ -267,15 +280,16 @@ void startWatching() {
 void settleFromRecord(PayStatus status) {
   const Record* record = recordById(state.recordId);
   if (!record || record->status != PayStatus::PENDING) return;
-  const uint8_t levelBefore = petLevel(state.summary.xp);
+  const Progress before = progressOf(state.summary);
   chargesCancel();
   const bool saved = recordSetStatus(state.recordId, status);
   refreshSummary();
   redraw();
   if (status == PayStatus::PAID) {
     say("Anotado como pagado");
-    feed(levelBefore);
+    feed(before);
   } else {
+    audioPlay(Sfx::CANCELED);
     say("Cobro cancelado");
   }
   if (!saved) fail("No pude guardar");
@@ -288,6 +302,7 @@ void startSync() {
   if (error != QrError::NONE) {
     state.syncBusy = false;
     strlcpy(state.syncError, qrErrorText(error), sizeof(state.syncError));
+    audioPlay(Sfx::ERROR);
   }
   go(Screen::SYNC);
 }
@@ -375,6 +390,7 @@ void keyHome(char key) {
       go(Screen::SETTINGS);
       break;
     case '0':
+      audioPlay(Sfx::LOVE);
       petReact(Reaction::LOVE);
       say(isHungry() ? "Gracias... y un cobrito?" : "Jiji! Te quiero");
       break;
@@ -400,6 +416,7 @@ void keyAmount(char key) {
     if (state.confirm != Confirm::FREE_AMOUNT) {
       state.confirm = Confirm::FREE_AMOUNT;
       confirmSince = millis();
+      audioPlay(Sfx::ASK);
       say("Monto libre? Pulsa # otra vez", CONFIRM_TIMEOUT_MS);
       return;
     }
@@ -410,6 +427,7 @@ void keyAmount(char key) {
 void ask(Confirm confirm, const char* line) {
   state.confirm = confirm;
   confirmSince = millis();
+  audioPlay(Sfx::ASK);
   say(line, CONFIRM_TIMEOUT_MS, false);
   redraw();
 }
@@ -456,7 +474,7 @@ void keyPhoneWait(char key) {
 }
 
 void keySettings(char key) {
-  if (key != '6') state.confirm = Confirm::NONE;
+  if (key != '5') state.confirm = Confirm::NONE;
   switch (key) {
     case '1':
       chargesCancel();
@@ -469,53 +487,61 @@ void keySettings(char key) {
                               : "Cobros reales activos");
       break;
     case '2':
-      state.amount = 0;
-      go(Screen::GOAL);
-      break;
-    case '3':
       netPing();
       redraw();
       say("Llamando al gateway");
       break;
-    case '4': {
+    case '3': {
       const bool ok = storageMount();
       refreshSummary();
       redraw();
       if (ok) {
+        audioPlay(Sfx::SAVED);
         say("microSD lista!");
       } else {
         fail("No veo la microSD");
       }
       break;
     }
-    case '5':
+    case '4':
       go(Screen::INFO);
       break;
-    case '6':
+    case '5':
       if (state.confirm != Confirm::CLEAR_DEMO) {
         state.confirm = Confirm::CLEAR_DEMO;
         confirmSince = millis();
         redraw();
-        say("Pulsa 6 para borrar");
+        audioPlay(Sfx::ASK);
+        say("Pulsa 5 para borrar");
       } else {
         state.confirm = Confirm::NONE;
         const bool ok = storageClearDemo();
         refreshSummary();
         redraw();
         if (ok) {
+          audioPlay(Sfx::SAVED);
           say("Demo borrada");
         } else {
           fail("No pude borrar");
         }
       }
       break;
-    case '7':
+    case '6':
       state.settings.validMinutes =
           state.settings.validMinutes == 10   ? 30
           : state.settings.validMinutes == 30 ? 60
                                               : 10;
       settingsSave(state.settings);
       redraw();
+      break;
+    case '7':
+      // Sube hasta el maximo, pasa a silencio y vuelve a empezar.
+      state.settings.volume =
+          (state.settings.volume + 1) % (AUDIO_MAX_LEVEL + 1);
+      settingsSave(state.settings);
+      audioSetVolume(state.settings.volume);
+      redraw();
+      audioPlay(Sfx::SAVED);  // para oir el nuevo nivel
       break;
     case '*':
       go(Screen::HOME);
@@ -624,17 +650,6 @@ void handleKey(char key) {
     case Screen::SETTINGS:
       keySettings(key);
       break;
-    case Screen::GOAL:
-      if (editAmount(key)) break;
-      if (key == '*') go(Screen::SETTINGS);
-      if (key == '#' && state.amount > 0) {
-        state.settings.goalCents = state.amount;
-        settingsSave(state.settings);
-        go(Screen::SETTINGS);
-        petReact(Reaction::LOVE);
-        say("Meta guardada!");
-      }
-      break;
     case Screen::INFO:
       if (key == '*') go(Screen::SETTINGS);
       break;
@@ -663,9 +678,11 @@ void onKey(const KeyEvent& event) {
   }
   if (petSleeping()) {
     petSetSleeping(false);
+    audioPlay(Sfx::WAKE);
     petReact(Reaction::WAKE);
     say("Ya desperte!");
   } else {
+    audioPlay(Sfx::KEY);
     petReact(Reaction::KEY);
   }
   handleKey(event.key);
@@ -679,6 +696,7 @@ void onCreated(const Outcome& outcome) {
   startWatching();
   refreshSummary();
   go(state.kind == PayType::PHONE ? Screen::PHONE_WAIT : Screen::QR_SHOW);
+  audioPlay(state.kind == PayType::PHONE ? Sfx::SENT : Sfx::QR_READY);
   petReact(Reaction::WAKE);
   if (!outcome.saved) fail("Ojo! No pude guardarlo");
 }
@@ -692,6 +710,7 @@ void onFailed(const Outcome& outcome) {
     state.syncBusy = false;
     strlcpy(state.syncError, message, sizeof(state.syncError));
     redraw();
+    audioPlay(Sfx::ERROR);
     petReact(Reaction::ERROR);
   } else if (watching()) {
     if (watch.finalCheck) {
@@ -710,19 +729,19 @@ void onFailed(const Outcome& outcome) {
 }
 
 void onChecked(const Outcome& outcome) {
-  const uint8_t levelBefore = petLevel(state.summary.xp);
+  const Progress before = progressOf(state.summary);
   const bool current = outcome.recordId == state.recordId;
 
   if (outcome.type == EventType::PAID) {
     refreshSummary();
     if (watching() && current) {
       showResult(PayStatus::PAID, outcome.cents, outcome.saved, true,
-                 levelBefore);
+                 before);
       return;
     }
     redraw();
     say("Pey confirmo el pago!", 5000);
-    feed(levelBefore);
+    feed(before);
     return;
   }
 
@@ -731,7 +750,7 @@ void onChecked(const Outcome& outcome) {
     if (watch.finalCheck && !outcome.processing) {
       const bool saved =
           recordSetStatus(state.recordId, PayStatus::EXPIRED);
-      showResult(PayStatus::EXPIRED, state.amount, saved, false, levelBefore);
+      showResult(PayStatus::EXPIRED, state.amount, saved, false, before);
     }
     return;
   }
@@ -739,21 +758,24 @@ void onChecked(const Outcome& outcome) {
     const Record* record = recordById(state.recordId);
     const uint32_t now = nowEpoch();
     if (outcome.processing) {
+      audioPlay(Sfx::NOT_YET);
       say("Pey lo esta procesando");
     } else if (record && record->status == PayStatus::PENDING &&
                record->expires && now > record->expires) {
       recordSetStatus(state.recordId, PayStatus::EXPIRED);
       refreshSummary();
       redraw();
+      audioPlay(Sfx::EXPIRED);
       say("Vencio sin pago");
     } else {
+      audioPlay(Sfx::NOT_YET);
       say("Aun no hay pago");
     }
   }
 }
 
 void onSynced(const Outcome& outcome) {
-  const uint8_t levelBefore = petLevel(state.summary.xp);
+  const Progress before = progressOf(state.summary);
   state.syncBusy = false;
   state.syncOk = true;
   state.syncSettled = outcome.settled;
@@ -764,8 +786,9 @@ void onSynced(const Outcome& outcome) {
   redraw();
   if (outcome.settled || outcome.added) {
     say("Encontre dinero!", 5000);
-    feed(levelBefore);
+    feed(before);
   } else {
+    audioPlay(Sfx::SAVED);
     say("Todo cuadra!", 4000);
   }
 }
@@ -850,10 +873,7 @@ void updateBubble(uint32_t now) {
   String line;
   switch (chatterIndex++ % 5) {
     case 0:
-      line = state.summary.todayCents >= state.settings.goalCents
-                 ? String("Meta cumplida!")
-                 : "Faltan " + uiMoney(state.settings.goalCents -
-                                       state.summary.todayCents);
+      line = goalText(state.summary);
       break;
     case 1:
       line = state.summary.pendingCount
@@ -878,12 +898,26 @@ void updateStatus(uint32_t now) {
   lastStatusCheck = now;
   const LinkStatus link = netState();
   const bool sd = storageReady();
-  const bool timeOk = nowEpoch() != 0;
-  if (timeOk != shownTime) {
-    // Con hora se puede saber que cobros son de hoy.
-    shownTime = timeOk;
+  const int32_t week = weekNow();
+  if (week != shownWeek) {
+    // Llego la hora o empezo otra semana: cambian los totales y la meta.
+    shownWeek = week;
     refreshSummary();
     uiDrawStats(state);
+  }
+  // Tama propone la meta al encender y cada lunes.
+  if (week >= 0 && week != proposedWeek && state.screen == Screen::HOME &&
+      !petSleeping() && !bubbleUntil) {
+    proposedWeek = week;
+    const String goal = String(state.summary.weekGoal) + " cobros";
+    if (goalMet(state.summary)) {
+      say(goalText(state.summary), 6000);
+    } else if (state.summary.goalRaised) {
+      say("Subimos la meta: " + goal, 6000);
+    } else {
+      say("Meta semanal: " + goal, 6000);
+    }
+    audioPlay(Sfx::SAVED);
   }
   if (link != shownLink || sd != shownSd) {
     shownLink = link;
@@ -901,12 +935,17 @@ void updatePet(uint32_t now) {
       --state.satiety;
       petSetHungry(isHungry());
       uiDrawStats(state);
+      // Una sola vez, al empezar a tener hambre.
+      if (state.satiety == HUNGRY_BELOW - 1 && !watching()) {
+        audioPlay(Sfx::HUNGRY);
+      }
     }
   }
   const bool canSleep = !watching() && state.screen != Screen::QR_WAIT &&
                         !chargesBusy();
   if (!petSleeping() && canSleep && now - lastKeyAt >= SLEEP_AFTER_MS) {
     petSetSleeping(true);
+    audioPlay(Sfx::SLEEP);
     uiSetBubble("Zzz...", true);
     bubbleUntil = 0;
   }
@@ -1105,7 +1144,7 @@ void updateSelfTest() {
 
 // Las teclas tambien se pueden escribir en el Monitor Serie.
 // H = mantener *, S = captura, V = vistas de ejemplo, ? = estado,
-// T = probar el protocolo LoRa sin llamar a Pey.
+// T = probar el protocolo LoRa sin llamar a Pey, A = siguiente sonido.
 void processSerialInput() {
   if (!Serial.available()) return;
   const char c = Serial.read();
@@ -1116,6 +1155,14 @@ void processSerialInput() {
     onKey({'*', true});
   } else if (c == 'T') {
     startSelfTest();
+  } else if (c == 'A') {
+    // Recorre los sonidos sin ejecutar ninguna accion.
+    static uint8_t next = 0;
+    const Sfx sound = static_cast<Sfx>(next);
+    next = (next + 1) % static_cast<uint8_t>(Sfx::COUNT);
+    audioPlay(sound);
+    Serial.printf("SONIDO %s vol=%u\n", audioName(sound),
+                  state.settings.volume);
   } else if (c == 'S') {
     sendScreenshot();
   } else if (c == 'V' && state.screen == Screen::HOME) {
@@ -1123,14 +1170,17 @@ void processSerialInput() {
   } else if (c == '?') {
     Serial.printf(
         "STATE screen=%u demo=%d amount=%lu records=%u sd=%d enlace=%u "
-        "heap=%lu psram=%lu fps=%u cuadro_ms=%lu\n",
+        "heap=%lu psram=%lu fps=%u cuadro_ms=%lu audio=%d vol=%u "
+        "semana=%u meta=%u\n",
         static_cast<unsigned>(state.screen), state.settings.demo,
         static_cast<unsigned long>(state.amount),
         static_cast<unsigned>(recordCount()), storageReady(),
         static_cast<unsigned>(netState()),
         static_cast<unsigned long>(ESP.getFreeHeap()),
         static_cast<unsigned long>(ESP.getFreePsram()), petFps,
-        static_cast<unsigned long>(petFrameMs));
+        static_cast<unsigned long>(petFrameMs), audioReady(),
+        state.settings.volume, state.summary.weekCount,
+        state.summary.weekGoal);
   }
 }
 
@@ -1177,6 +1227,8 @@ void setup() {
   delay(300);
   Serial.println("Iniciando TamaKodi...");
 
+  pinMode(BOARD_LED_PIN, OUTPUT);
+  digitalWrite(BOARD_LED_PIN, LOW);
   pinMode(Vext, OUTPUT);
   digitalWrite(Vext, LOW);  // alimenta la microSD (pin Ve)
   // La tarjeta debe ignorar el bus mientras se inicia la pantalla.
@@ -1195,6 +1247,9 @@ void setup() {
   }
 
   settingsLoad(state.settings);
+  audioSetVolume(state.settings.volume);
+  if (!audioBegin()) Serial.println("AVISO: audio no disponible.");
+  audioPlay(Sfx::HELLO);
   showSplash();
   if (!storageBegin(tft.getSPIinstance(), state.settings.demo)) {
     Serial.println("AVISO: microSD no disponible.");

@@ -15,6 +15,7 @@ constexpr size_t MAX_RECORDS = 1500;
 constexpr size_t MAX_UNSAVED = 20;
 constexpr uint8_t CSV_FIELDS = 9;
 constexpr uint32_t SAME_PAYMENT_SECONDS = 86400;
+constexpr int32_t GOAL_HISTORY_WEEKS = 104;
 
 SPIClass* bus = nullptr;
 Record* records = nullptr;
@@ -131,11 +132,36 @@ int32_t localDay(uint32_t epoch) {
   return (static_cast<int64_t>(epoch) + TIME_OFFSET_SECONDS) / 86400;
 }
 
+// Semanas de lunes a domingo; el dia 0 de Unix fue jueves.
+int32_t localWeek(uint32_t epoch) { return (localDay(epoch) + 3) / 7; }
+
+// Meta que sigue a una semana con "done" cobros cuya meta era "goal".
+uint16_t nextWeeklyGoal(uint16_t goal, uint16_t done) {
+  if (!done) return goal;  // una semana sin cobros no la cambia
+  const uint32_t step = max<uint32_t>(1, goal / 5);
+  if (done >= goal) {
+    // Un poco mas que lo logrado, sin pasar del doble de la meta anterior.
+    uint32_t next = max<uint32_t>(done + 1UL, goal + step);
+    next = min<uint32_t>(next, goal * 2UL);
+    return min<uint32_t>(next, MAX_WEEKLY_GOAL);
+  }
+  if (done < goal / 2) {
+    // Quedo muy lejos: baja un poco para que vuelva a ser alcanzable.
+    return max<uint32_t>(goal - step, FIRST_WEEKLY_GOAL);
+  }
+  return goal;
+}
+
 }  // namespace
 
 uint32_t nowEpoch() {
   const time_t now = time(nullptr);
   return now > 1700000000 ? static_cast<uint32_t>(now) : 0;
+}
+
+int32_t weekNow() {
+  const uint32_t now = nowEpoch();
+  return now ? localWeek(now) : -1;
 }
 
 const char* payStatusName(PayStatus status) {
@@ -305,6 +331,16 @@ Summary recordSummary() {
   const uint32_t now = nowEpoch();
   const int32_t today = now ? localDay(now) : 0;
 
+  // Sin hora, se toma como semana actual la del ultimo pago registrado.
+  int32_t week = now ? localWeek(now) : 0;
+  for (size_t i = 0; !now && i < recordsUsed; ++i) {
+    if (records[i].status == PayStatus::PAID && records[i].epoch) {
+      week = max(week, localWeek(records[i].epoch));
+    }
+  }
+  static uint16_t perWeek[GOAL_HISTORY_WEEKS + 1];  // indice: semanas atras
+  memset(perWeek, 0, sizeof(perWeek));
+
   for (size_t i = 0; i < recordsUsed; ++i) {
     const Record& record = records[i];
     if (record.status == PayStatus::PENDING) {
@@ -324,6 +360,14 @@ Summary recordSummary() {
       ++summary.qrPaid;
     }
 
+    const int32_t weeksAgo =
+        record.epoch ? week - localWeek(record.epoch) : -1;
+    const bool thisSession = record.id >= sessionFirstId;
+    if (now && record.epoch ? weeksAgo == 0 : thisSession) {
+      ++summary.weekCount;
+    }
+    if (weeksAgo >= 1 && weeksAgo <= GOAL_HISTORY_WEEKS) ++perWeek[weeksAgo];
+
     int32_t age = -1;
     if (now && record.epoch) {
       age = today - localDay(record.epoch);
@@ -336,6 +380,15 @@ Summary recordSummary() {
       summary.todayCents += record.cents;
     }
   }
+
+  uint16_t goal = FIRST_WEEKLY_GOAL;
+  uint16_t previous = goal;
+  for (int32_t ago = GOAL_HISTORY_WEEKS; ago >= 1; --ago) {
+    previous = goal;
+    goal = nextWeeklyGoal(goal, perWeek[ago]);
+  }
+  summary.weekGoal = goal;
+  summary.goalRaised = goal > previous;
   return summary;
 }
 
@@ -343,8 +396,9 @@ void settingsLoad(Settings& settings) {
   Preferences preferences;
   preferences.begin("tamacodi", false);
   settings.demo = preferences.getBool("demo", false);
-  settings.goalCents = preferences.getUInt("goal", DEFAULT_GOAL_CENTS);
   settings.validMinutes = preferences.getUChar("vig", DEFAULT_VALID_MINUTES);
+  settings.volume =
+      min(preferences.getUChar("vol", DEFAULT_VOLUME), AUDIO_MAX_LEVEL);
   preferences.end();
 }
 
@@ -352,7 +406,7 @@ void settingsSave(const Settings& settings) {
   Preferences preferences;
   preferences.begin("tamacodi", false);
   preferences.putBool("demo", settings.demo);
-  preferences.putUInt("goal", settings.goalCents);
   preferences.putUChar("vig", settings.validMinutes);
+  preferences.putUChar("vol", settings.volume);
   preferences.end();
 }

@@ -20,7 +20,6 @@ enum class Screen : uint8_t {
   RECORD,
   REPORTS,
   SETTINGS,
-  GOAL,
   INFO,
   SYNC
 };
@@ -53,7 +52,7 @@ struct AppState {
   uint32_t syncTodayCount = 0;
   uint32_t syncTodayCents = 0;
   char syncError[32] = "";
-  Settings settings = {false, DEFAULT_GOAL_CENTS, DEFAULT_VALID_MINUTES};
+  Settings settings = {false, DEFAULT_VALID_MINUTES, DEFAULT_VOLUME};
   Summary summary = {};
   uint8_t satiety = 60;  // 0 a 100: baja con el tiempo y sube al cobrar
 };
@@ -66,4 +65,26 @@ inline uint8_t petLevel(uint32_t xp) {
 
 inline uint32_t levelStartXp(uint8_t level) {
   return 40UL * (level - 1) * (level - 1);
+}
+
+inline bool goalMet(const Summary& summary) {
+  return summary.weekCount >= summary.weekGoal;
+}
+
+// Lo que falta para la meta semanal.
+inline String goalText(const Summary& summary) {
+  if (goalMet(summary)) return "Meta semanal cumplida!";
+  const unsigned left = summary.weekGoal - summary.weekCount;
+  return left == 1 ? String("Falta 1 cobro")
+                   : "Faltan " + String(left) + " cobros";
+}
+
+// Avance de Tama antes de un pago, para celebrar lo que cambie.
+struct Progress {
+  uint8_t level;
+  bool goalMet;
+};
+
+inline Progress progressOf(const Summary& summary) {
+  return {petLevel(summary.xp), goalMet(summary)};
 }

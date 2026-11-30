@@ -1,7 +1,7 @@
 """Genera hardware/diagrama_conexiones.png (requiere Pillow).
 
-Los pines deben coincidir con
-arduino_code/tamacodi_heltec_perifericos_test (pins.h y tft_setup.h).
+Los pines deben coincidir con arduino_code/tamacodi_audio_test (pins.h y
+tft_setup.h) y con arduino_code/tamacodi_app/config.h.
 """
 
 from pathlib import Path
@@ -28,6 +28,7 @@ KEY_COLORS = {
     1: "#5d4037", 2: "#e53935", 3: "#fb8c00", 4: "#c0a000",
     5: "#43a047", 6: "#1e88e5", 7: "#8e24aa",
 }
+LRC_COLOR, BCLK_COLOR, DIN_COLOR = "#6d4c41", "#3949ab", "#757575"
 
 # Pin del header -> nombre impreso. El pin 1 es el mas cercano al USB.
 J3 = ["GND", "3V3", "3V3", "37", "46", "45", "42", "41", "40", "39", "38",
@@ -82,7 +83,8 @@ def pin_y(number):
 text(WIDTH / 2, 50, "TamaKodi: diagrama de conexiones", 48, bold=True,
      anchor="mm")
 text(WIDTH / 2, 105,
-     "Heltec WiFi LoRa 32 V4 + TFT ILI9488 + microSD + teclado matricial",
+     "Heltec WiFi LoRa 32 V4 + TFT ILI9488 + microSD + teclado matricial"
+     " + audio MAX98357A",
      28, "#444444", anchor="mm")
 
 # ------------------------------------------------------------------- Placa
@@ -96,13 +98,18 @@ box(1240, 1405, 1360, 1495, "#b0bec5", "#455a64")
 text(1300, 1450, "USB-C", 22, bold=True, anchor="mm")
 text(1150, 1440, "PRG", 20, "white", True, "mm")
 text(1450, 1440, "RST", 20, "white", True, "mm")
-text(1140, 245, "J3", 30, bold=True, anchor="mm")
-text(1460, 245, "J2", 30, bold=True, anchor="mm")
+text(1150, 1497, "J3", 30, bold=True, anchor="mm")
+text(1450, 1497, "J2", 30, bold=True, anchor="mm")
+# Contactos superiores, sin pines: se sueldan.
+TOP_PADS = {15: 1165, 16: 1220}
+for gpio, x in TOP_PADS.items():
+    text(x, 298, str(gpio), 19, "white", True, "mm")
 
 used_j3 = {1: BLACK, 2: RED, 3: ORANGE, 7: GREEN, 8: BLUE, 9: PURPLE,
            10: PINK, 11: BROWN, 14: KEY_COLORS[4], 15: KEY_COLORS[5], 17: CYAN}
-used_j2 = {1: BLACK, 3: RED, 5: KEY_COLORS[1], 6: KEY_COLORS[2], 10: OLIVE,
-           11: KEY_COLORS[3], 13: KEY_COLORS[6], 14: KEY_COLORS[7]}
+used_j2 = {1: BLACK, 2: RED, 3: RED, 5: KEY_COLORS[1], 6: KEY_COLORS[2],
+           11: KEY_COLORS[3], 12: LRC_COLOR, 13: BCLK_COLOR, 14: DIN_COLOR,
+           16: OLIVE}
 
 for side, names, used in (("J3", J3, used_j3), ("J2", J2, used_j2)):
     left = side == "J3"
@@ -166,7 +173,7 @@ wire(GREEN, (sd_x["CLK"], SD_TOP), (sd_x["CLK"], 1590), (860, 1590),
 wire(BLUE, (sd_x["MOSI"], SD_TOP), (sd_x["MOSI"], 1555), (910, 1555),
      (910, pin_y(8)))
 wire(OLIVE, (sd_x["CS"], SD_TOP), (sd_x["CS"], 1565), (1650, 1565),
-     (1650, pin_y(10)), (BOARD_RIGHT, pin_y(10)))
+     (1650, pin_y(16)), (BOARD_RIGHT, pin_y(16)))
 wire(RED, (sd_x["3V3"], SD_TOP), (sd_x["3V3"], 1610), (1605, 1610),
      (1605, pin_y(3)), (BOARD_RIGHT, pin_y(3)))
 # Uniones: TFT y microSD comparten MOSI y SCK.
@@ -175,24 +182,26 @@ dot(860, pin_y(7), 13, GREEN, "white")
 
 # ----------------------------------------------------------------- Teclado
 KEY_LEFT = 1990
-box(KEY_LEFT, 440, 2520, 1090, "#212121", "#000000")
-text(2300, 480, "Teclado matricial 4x4", 30, "white", True, "mm")
+KEY_TOP = 690
+box(KEY_LEFT, KEY_TOP, 2520, KEY_TOP + 650, "#212121", "#000000")
+text(2300, KEY_TOP + 40, "Teclado matricial 4x4", 30, "white", True, "mm")
 for row, keys in enumerate(["123A", "456B", "789C", "*0#D"]):
     for col, key in enumerate(keys):
         x = 2130 + col * 92
-        y = 540 + row * 105
+        y = KEY_TOP + 100 + row * 105
         unused = col == 3
         box(x, y, x + 75, y + 82,
             "#616161" if unused else "#1976d2", "#eeeeee", radius=10)
         text(x + 37, y + 41, key, 34, "#9e9e9e" if unused else "white", True,
              "mm")
-text(2300, 990, "Columna A-D: sin usar", 21, "#bdbdbd", anchor="mm")
-text(2300, 1040, "Numeros 1-8: hilos de la cinta", 21, "#bdbdbd",
+text(2300, KEY_TOP + 550, "Columna A-D: sin usar", 21, "#bdbdbd",
+     anchor="mm")
+text(2300, KEY_TOP + 600, "Numeros 1-8: hilos de la cinta", 21, "#bdbdbd",
      anchor="mm")
 
 
 def key_y(wire_number):
-    return pin_y(15) + 31 + (8 - wire_number) * 62
+    return KEY_TOP + 103 + (8 - wire_number) * 62
 
 
 for number in range(1, 9):
@@ -209,22 +218,72 @@ def keypad_to_j2(number, header_pin, channel):
          (channel, pin_y(header_pin)), (BOARD_RIGHT, pin_y(header_pin)))
 
 
-keypad_to_j2(7, 14, 1780)
-keypad_to_j2(6, 13, 1780)
-keypad_to_j2(3, 11, 1740)
-keypad_to_j2(2, 6, 1710)
-keypad_to_j2(1, 5, 1790)
+keypad_to_j2(3, 11, 1790)
+keypad_to_j2(2, 6, 1750)
+keypad_to_j2(1, 5, 1710)
 # Los hilos 4 y 5 llegan a J3 pasando por encima de la placa.
-wire(KEY_COLORS[5], (KEY_LEFT, key_y(5)), (1900, key_y(5)), (1900, 165),
-     (990, 165), (990, pin_y(15)), (BOARD_LEFT, pin_y(15)))
-wire(KEY_COLORS[4], (KEY_LEFT, key_y(4)), (1840, key_y(4)), (1840, 205),
-     (1040, 205), (1040, pin_y(14)), (BOARD_LEFT, pin_y(14)))
+wire(KEY_COLORS[5], (KEY_LEFT, key_y(5)), (1865, key_y(5)), (1865, 150),
+     (990, 150), (990, pin_y(15)), (BOARD_LEFT, pin_y(15)))
+wire(KEY_COLORS[4], (KEY_LEFT, key_y(4)), (1830, key_y(4)), (1830, 183),
+     (1040, 183), (1040, pin_y(14)), (BOARD_LEFT, pin_y(14)))
+# Los hilos 6 y 7 van soldados a los contactos superiores GPIO 15 y 16.
+wire(KEY_COLORS[6], (KEY_LEFT, key_y(6)), (1900, key_y(6)), (1900, 216),
+     (TOP_PADS[15], 216), (TOP_PADS[15], 274))
+wire(KEY_COLORS[7], (KEY_LEFT, key_y(7)), (1935, key_y(7)), (1935, 246),
+     (TOP_PADS[16], 246), (TOP_PADS[16], 274))
+
+# ------------------------------------------------------------------- Audio
+# El modulo se dibuja como en hardware/MAX 98357A/image.png: bornera arriba
+# (- a la izquierda, + a la derecha) y pines abajo en su orden fisico.
+AMP_PINS = ["LRC", "BCLK", "DIN", "GAIN", "SD", "GND", "Vin"]
+AMP_PIN_Y = 455
+
+
+def amp_x(name):
+    return 2020 + AMP_PINS.index(name) * 63
+
+
+box(1980, 180, 2438, 480, "#6a1b9a", "#4a148c")
+box(2130, 192, 2290, 262, "#2e7d32", "#1b5e20", radius=8)
+for x, sign in ((2170, "−"), (2250, "+")):
+    dot(x, 215, 14, "#cfd8dc", "#455a64")
+    text(x, 245, sign, 26, "white", True, "mm")
+text(2209, 300, "MAX98357A", 30, "white", True, "mm")
+text(2209, 337, "amplificador I2S", 20, "white", anchor="mm")
+text(2209, 375, "GAIN y SD: sin conectar", 18, "#e1bee7", anchor="mm")
+for name in AMP_PINS:
+    unused = name in ("GAIN", "SD")
+    text(amp_x(name), 422, name, 19, "#ce93d8" if unused else "white",
+         not unused, "mm")
+    dot(amp_x(name), AMP_PIN_Y, 11, "#ffd54f", "#8d6e63")
+
+# (senal, color, pin de J2, canal vertical, altura del tramo horizontal)
+audio_wires = [
+    ("DIN", DIN_COLOR, 14, 1530, 520), ("BCLK", BCLK_COLOR, 13, 1555, 550),
+    ("LRC", LRC_COLOR, 12, 1580, 580), ("Vin", RED, 2, 1625, 610),
+    ("GND", BLACK, 1, 1675, 640),
+]
+for name, color, header_pin, channel, y in audio_wires:
+    # GND comparte el pin J2-1 con la microSD.
+    start = 1560 if name == "GND" else BOARD_RIGHT
+    wire(color, (start, pin_y(header_pin)), (channel, pin_y(header_pin)),
+         (channel, y), (amp_x(name), y), (amp_x(name), AMP_PIN_Y))
+dot(1560, pin_y(1), 13, BLACK, "white")
+
+# Bocina: solo entre los bornes - y + del modulo.
+wire(BLACK, (2170, 215), (2170, 135), (2468, 135), (2468, 250), (2495, 250))
+wire(RED, (2250, 215), (2250, 160), (2450, 160), (2450, 320), (2495, 320))
+box(2495, 230, 2525, 340, "#455a64", radius=6)
+draw.polygon(s(2525, 255, 2580, 210, 2580, 360, 2525, 315), fill="#78909c")
+text(2520, 390, "Bocina", 20, anchor="mm")
+text(2520, 418, "4-8 ohm", 20, anchor="mm")
 
 # ------------------------------------------------------------------- Notas
 box(60, 1500, 740, 1870, "#fff8e1", "#ffb300")
 text(85, 1540, "Antes de encender", 30, bold=True)
 notes = [
     "Conecta y revisa todo con la placa apagada.",
+    "Bocina solo a + y - ; ninguno va a GND.",
     "Antena LoRa puesta antes de transmitir.",
     "microSD a 3.3 V, nunca a 5 V. Tarjeta FAT32.",
     "GPIO 41 y 42 llevan dos cables cada uno",
@@ -233,7 +292,7 @@ notes = [
     "No conectes un modulo GNSS.",
 ]
 for index, line in enumerate(notes):
-    text(85, 1595 + index * 39, line, 23)
+    text(85, 1590 + index * 35, line, 23)
 
 box(1750, 1500, 2540, 1870, "#eceff1", "#78909c")
 text(1775, 1540, "Pines de la Heltec", 30, bold=True)
@@ -242,12 +301,13 @@ budget = [
     "El pin 1 de cada header es el mas cercano al USB.",
     "LoRa (interno): GPIO 8 a 14",
     "Amplificador de radio: GPIO 2, 5, 7, 46",
-    "OLED y Vext: GPIO 17, 18, 21, 36 (36 activa Ve)",
-    "Libres: GPIO 33; 15 y 16 (sin pines soldados)",
-    "GPIO 35 (CS de microSD) tambien mueve el LED.",
+    "OLED: 17, 18. Vext: 36 (activa Ve)",
+    "GPIO 15 y 16: contactos superiores, soldados",
+    "Audio: GPIO 33, 47 y 48. Vin a 5V (con USB)",
+    "CS de microSD en GPIO 21; LED (35) apagado.",
 ]
 for index, line in enumerate(budget):
-    text(1775, 1595 + index * 39, line, 23)
+    text(1775, 1590 + index * 35, line, 23)
 
 OUTPUT.parent.mkdir(exist_ok=True)
 image.resize((WIDTH, HEIGHT), Image.LANCZOS).save(OUTPUT)
