@@ -1,5 +1,8 @@
 # Simulador serial TamaCoDi
 
+> Solo para las pruebas 1 y 2 con la ESP32-WROOM-32. La aplicacion actual,
+> [`tamacodi_app`](../arduino_code/tamacodi_app/README.md), usa teclado propio y no necesita este sitio.
+
 Sitio local para controlar la ESP32 por USB serial y reflejar sus pantallas.
 En **Cobro QR**, el navegador envía el monto y la placa se conecta por Wi‑Fi a
 la API de Pey/CoDi; el sitio refleja el QR que la ESP32 genera y muestra.

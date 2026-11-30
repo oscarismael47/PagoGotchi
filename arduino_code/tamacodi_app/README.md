@@ -6,6 +6,21 @@ de nivel, se duerme y pide cobros cuando tiene hambre. No usa Wi-Fi: pide el QR
 por LoRa a una segunda Heltec, el
 [gateway](../tamacodi_gateway/README.md).
 
+El objetivo es que un vendedor sin internet cobre el monto exacto y sepa en el
+momento que le pagaron. **Quien paga si necesita internet** en su telefono.
+
+## Que necesita el gateway
+
+| Sin gateway disponible | Con gateway en alcance y con internet |
+|---|---|
+| Ver historial y reportes | Crear QR, enlaces y cobros por telefono |
+| Marcar cobros a mano | Confirmar pagos automaticamente |
+| Usar el modo demo | Conciliar |
+
+Las barras del encabezado muestran la senal: verdes si el gateway esta
+disponible, amarillas si se esta buscando o no tiene internet. El alcance a
+distancia todavia no se ha medido.
+
 ## Preparacion
 
 1. Cablea segun [el diagrama](../../hardware/diagrama_conexiones.png) y coloca
@@ -86,7 +101,7 @@ En Ajustes, opcion `1`. Simula todo sin usar el gateway (el cobro "se paga" a lo
 | Energia | Sube 35 puntos con cada cobro pagado y baja 1 cada 20 s. Con menos de 25 tiene hambre. Se reinicia en 60 al encender |
 | Nivel | Cada cobro pagado da 20 puntos mas 1 por cada 10 pesos (maximo 100 extra). Nivel 2 con 40 puntos, 3 con 160, 4 con 360 |
 | Apariencia | Brote (niveles 1-2), monio (3-5), audifonos (6-9), corona (10 o mas) |
-| Sueno | Tras 60 s sin teclas, salvo con un QR en pantalla |
+| Sueno | Tras 60 s sin teclas, salvo con un cobro en curso |
 
 ## Datos en la microSD
 
@@ -98,8 +113,8 @@ En Ajustes, opcion `1`. Simula todo sin usar el gateway (el cobro "se paga" a lo
 Tipos: `QR`, `TEL`, `ENLACE`. Estados: `PAGADO`, `PENDIENTE`, `VENCIDO`,
 `CANCELADO`. La hora la entrega el gateway (centro de Mexico). La fecha de un
 cobro confirmado es la del pago. Sin hora se guarda `0` y "hoy" significa los
-cobros desde que se encendio. Se cargan en memoria hasta 1500 cobros. Si la tarjeta falla, la pantalla lo avisa; los cambios quedan en
-memoria y se intentan escribir al recuperarla, pero se pierden si se apaga
+cobros desde que se encendio. Se cargan en memoria hasta 1500 cobros. Si la
+tarjeta falla, la pantalla lo avisa; los cambios quedan en memoria y se intentan escribir al recuperarla, pero se pierden si se apaga
 antes.
 
 La meta, la vigencia y el modo demo se guardan en la memoria interna.

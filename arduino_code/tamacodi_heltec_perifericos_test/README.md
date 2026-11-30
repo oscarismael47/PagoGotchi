@@ -1,5 +1,8 @@
 # Prueba de perifericos: Heltec ESP32 LoRa 32 V4
 
+> Codigo de la prueba 5, util para revisar el cableado de la microSD y el
+> teclado. La aplicacion actual es [`tamacodi_app`](../tamacodi_app/README.md).
+
 Integra la TFT ILI9488, el lector microSD y un teclado matricial 4x4 (sin la
 columna A, B, C, D). Los pines de LoRa y de la OLED quedan libres, aunque este
 sketch todavia no usa la radio. El audio se agregara mas adelante.

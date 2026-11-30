@@ -16,6 +16,14 @@ usa Wi-Fi ni necesita el token de Pey.
 
 El pago se confirma **consultando** a Pey, sin servidor ni webhooks.
 
+## Donde colocarlo
+
+En un punto con Wi-Fi de 2.4 GHz y alimentacion permanente, lo mas alto y
+despejado posible respecto a donde se usara TamaCoDi, siempre con su antena.
+Solo hace falta conectarlo: no usa pantalla externa, teclado ni microSD. El
+**alcance todavia no se ha medido**; las pruebas se hicieron con las placas
+cercanas.
+
 ## Preparacion
 
 1. Coloca las antenas LoRa en **ambas** placas antes de encenderlas.
@@ -99,10 +107,13 @@ contar lo que tarda Pey.
 
 ## Pendiente
 
-- Probar el registro de una cuenta bancaria y el comportamiento con el gateway
-  apagado o sin Wi-Fi.
-- Webhooks y un servidor, para avisos inmediatos sin consultar.
-- Pruebas de alcance. La compilacion usa la opcion por defecto sin amplificador
-  de radio (`LORA_FEM_TYPE`); elige la que corresponda a la revision de tus
-  placas antes de medir.
-- Soportar varios TamaCoDi a la vez: hoy se atiende una solicitud a la vez.
+En orden de prioridad:
+
+1. Pruebas de alcance. La compilacion usa la opcion por defecto sin amplificador
+   de radio (`LORA_FEM_TYPE`); elige la que corresponda a la revision de tus
+   placas antes de medir.
+2. Probar el comportamiento con el gateway apagado o sin Wi-Fi.
+3. Atender varios TamaCoDi: hoy se procesa una solicitud a la vez, se guarda la
+   ultima respuesta y no se ha probado con mas de uno.
+4. Probar el registro de una cuenta bancaria.
+5. Webhooks y un servidor, para avisos inmediatos sin consultar.

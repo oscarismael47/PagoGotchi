@@ -1,5 +1,8 @@
 # Interfaz TamaCoDi: ESP32-WROOM-32 + TFT ILI9488 SPI
 
+> Codigo de las pruebas 1 y 2, conservado como referencia. La aplicacion
+> actual es [`tamacodi_app`](../tamacodi_app/README.md).
+
 El sketch dibuja una pantalla de inicio estilo app en la TFT ILI9488 de
 3.5 pulgadas, 480 x 320: seis accesos a la izquierda y el robot pixel art
 animado a la derecha, como en `home.png`. Los accesos son Cobro QR, Cobro por
@@ -40,11 +43,12 @@ y puede extraerse de la flash, así que usa un token limitado y rótalo para
 pruebas. La compilación no contacta a Pey; la solicitud solo ocurre al pulsar
 **Generar QR**.
 
-Compila y carga desde CMD, cambiando `COM3` por el puerto de la placa:
+Compila y carga desde la carpeta del repositorio, cambiando `COM3` por el
+puerto de la placa:
 
 ```text
-arduino-cli compile --fqbn esp32:esp32:esp32 "D:\python_scripts\git_repo\hack\arduino_code\tamacodi_first_test"
-arduino-cli upload --fqbn esp32:esp32:esp32 --port COM3 "D:\python_scripts\git_repo\hack\arduino_code\tamacodi_first_test"
+arduino-cli compile --fqbn esp32:esp32:esp32 arduino_code/tamacodi_first_test
+arduino-cli upload --fqbn esp32:esp32:esp32 --port COM3 arduino_code/tamacodi_first_test
 ```
 
 Abre el Monitor Serie a 115200 baudios. Debe mostrar `Iniciando interfaz

@@ -1,5 +1,8 @@
 # Prueba LoRa entre dos Heltec ESP32 LoRa 32 V4
 
+> Codigo de la prueba 3, util para medir alcance. La aplicacion actual,
+> [`tamacodi_app`](../tamacodi_app/README.md), usa un protocolo firmado distinto.
+
 Este sketch valida el enlace punto a punto del SX1262: cualquiera de las dos
 placas puede enviar texto, numeros o JSON, y el receptor responde con un ACK.
 El emisor reintenta hasta tres veces si no recibe la confirmacion. No usa
