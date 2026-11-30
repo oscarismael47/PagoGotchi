@@ -1,6 +1,6 @@
-# TamaKodi
+# TamaKoDi
 
-**TamaKodi permite a un vendedor sin internet cobrar el monto exacto con CoDi y
+**TamaKoDi permite a un vendedor sin internet cobrar el monto exacto con CoDi y
 saber en el momento que le pagaron.**
 
 Es un dispositivo portátil que se comunica por radio LoRa con un punto que sí
@@ -22,15 +22,15 @@ donde solo hay internet en cierto lugar.
 
 > **Quien paga sí necesita internet.** CoDi requiere conexión en el teléfono del
 > cliente para pagar ([Intercam](https://www.intercam.com.mx/wp-content/uploads/2020/02/guia_rapida_codi_v6.pdf),
-> [Banamex](https://www.banamex.com/codi/)). TamaKodi quita ese requisito al
+> [Banamex](https://www.banamex.com/codi/)). TamaKoDi quita ese requisito al
 > vendedor, no al cliente: donde nadie tiene conexión, no es posible cobrar.
 
 ### Frente a un QR CoDi fijo impreso
 
 Un QR fijo ya permite cobrar sin generar nada y casi sin costo. La diferencia de
-TamaKodi está antes y después de mostrar el código:
+TamaKoDi está antes y después de mostrar el código:
 
-| | QR fijo impreso | TamaKodi con gateway |
+| | QR fijo impreso | TamaKoDi con gateway |
 |---|---|---|
 | Monto | Lo escribe el cliente y puede equivocarse | Lo fija el vendedor |
 | ¿El vendedor sin internet sabe si le pagaron? | No; confía en la pantalla del cliente o revisa después | **Sí**, la confirmación llega de Pey por LoRa |
@@ -45,17 +45,17 @@ TamaKodi está antes y después de mostrar el código:
 ```text
 Cliente (con internet)          Vendedor (sin internet)          Punto con internet
 
-  App bancaria  ◀── QR ──  TamaKodi  ◀── LoRa ──▶  Gateway  ◀── Wi-Fi ──▶  Servidor ──▶ Pey
+  App bancaria  ◀── QR ──  TamaKoDi  ◀── LoRa ──▶  Gateway  ◀── Wi-Fi ──▶  Servidor ──▶ Pey
 ```
 
-1. El vendedor escribe el monto en TamaKodi.
-2. TamaKodi envía la solicitud por LoRa al gateway.
+1. El vendedor escribe el monto en TamaKoDi.
+2. TamaKoDi envía la solicitud por LoRa al gateway.
 3. El gateway la pasa al servidor, que la pide a Pey y devuelve el QR.
 4. El cliente escanea el QR con su aplicación bancaria y paga.
-5. El servidor consulta a Pey y avisa a TamaKodi cuando se paga.
+5. El servidor consulta a Pey y avisa a TamaKoDi cuando se paga.
 6. Tama celebra y el cobro queda guardado.
 
-TamaKodi no usa Wi-Fi ni guarda el token de Pey: lo tiene el servidor, que
+TamaKoDi no usa Wi-Fi ni guarda el token de Pey: lo tiene el servidor, que
 además avisa cuando se paga un cobro.
 
 ## Qué hace
@@ -76,13 +76,13 @@ además avisa cuando se paga un cobro.
 | Marcar cobros a mano | Confirmar pagos automáticamente |
 | Usar el modo demo | Conciliar |
 
-Cancelar un cobro en TamaKodi no lo anula en Pey.
+Cancelar un cobro en TamaKoDi no lo anula en Pey.
 
 ## Hardware
 
 | Componente | Uso | Estado |
 |---|---|---|
-| Heltec ESP32 LoRa 32 V4 | Controlador de TamaKodi, con radio SX1262 | En uso |
+| Heltec ESP32 LoRa 32 V4 | Controlador de TamaKoDi, con radio SX1262 | En uso |
 | Segunda Heltec ESP32 LoRa 32 V4 | Gateway: LoRa a Wi-Fi, con estado en su OLED | En uso |
 | TFT ILI9488 de 3.5", 480 x 320, SPI | Pantalla; sin touch utilizable | En uso |
 | Teclado matricial 4x4 | Entrada de datos; no se usa la columna A-D | En uso |
@@ -97,31 +97,31 @@ Cancelar un cobro en TamaKodi no lo anula en Pey.
 Conecta con la placa apagada. La microSD se alimenta solo con 3.3 V y comparte
 el bus SPI con la pantalla. Dos columnas del teclado van soldadas a los
 contactos superiores GPIO 15 y 16
-([cómo hacerlo](arduino_code/tamacodi_audio_test/README.md#cableado)). El gateway
+([cómo hacerlo](arduino_code/tamakodi_audio_test/README.md#cableado)). El gateway
 no lleva conexiones: solo antena y alimentación.
 
 ## Inicio rápido
 
 1. Instala **Arduino IDE** o **Arduino CLI**, el paquete de placas Heltec ESP32,
    la librería Heltec ESP32, `TFT_eSPI` y `ArduinoJson`. Cada placa necesita su
-   [licencia de Heltec](arduino_code/tamacodi_lora_test/README.md#licencia-heltec).
+   [licencia de Heltec](arduino_code/tamakodi_lora_test/README.md#licencia-heltec).
 2. Cablea según el diagrama, inserta una microSD en FAT32 y coloca las antenas
    LoRa en ambas placas.
 3. Inicia el [servidor](servidor_tamakodi/README.md) y da de alta el equipo y
-   el gateway. Copia sus datos en los `server_secrets.h` de `tamacodi_app` y
-   `tamacodi_gateway`, y el Wi-Fi en el `arduino_secrets.h` del gateway. Solo el
+   el gateway. Copia sus datos en los `server_secrets.h` de `tamakodi_app` y
+   `tamakodi_gateway`, y el Wi-Fi en el `arduino_secrets.h` del gateway. Solo el
    servidor lleva el token de Pey.
 4. Carga cada placa (cambia los puertos):
 
 ```text
-arduino-cli compile --upload --fqbn "Heltec-esp32:esp32:heltec_wifi_lora_32_V4:CDCOnBoot=cdc,PSRAM=enabled" --port COM6 arduino_code/tamacodi_gateway
-arduino-cli compile --upload --fqbn "Heltec-esp32:esp32:heltec_wifi_lora_32_V4:CDCOnBoot=cdc,PSRAM=enabled" --port COM7 arduino_code/tamacodi_app
+arduino-cli compile --upload --fqbn "Heltec-esp32:esp32:heltec_wifi_lora_32_V4:CDCOnBoot=cdc,PSRAM=enabled" --port COM6 arduino_code/tamakodi_gateway
+arduino-cli compile --upload --fqbn "Heltec-esp32:esp32:heltec_wifi_lora_32_V4:CDCOnBoot=cdc,PSRAM=enabled" --port COM7 arduino_code/tamakodi_app
 ```
 
 Para probar sin crear cobros, activa el **modo demo** en Ajustes. Con el modo
 demo apagado, **cada cobro es real** si el servidor usa Pey real. Consulta el
-[README de la aplicación](arduino_code/tamacodi_app/README.md) y el
-[README del gateway](arduino_code/tamacodi_gateway/README.md).
+[README de la aplicación](arduino_code/tamakodi_app/README.md) y el
+[README del gateway](arduino_code/tamakodi_gateway/README.md).
 
 ## Siguientes pasos
 
@@ -130,7 +130,7 @@ En orden de prioridad:
 1. **Medir el alcance LoRa**, la principal ventaja y aún sin comprobar a
    distancia.
 2. **Probar fallas:** gateway apagado o sin Wi-Fi.
-3. **Atender varios TamaKodi con un gateway** para repartir su costo. Hoy
+3. **Atender varios TamaKoDi con un gateway** para repartir su costo. Hoy
    atiende una solicitud a la vez y no se ha probado con varios.
 4. Comprobante del pago (clave de rastreo y banco) y un QR fijo guardado en la
    microSD como respaldo cuando el gateway no responda.
@@ -138,8 +138,8 @@ En orden de prioridad:
 ## Sitio y simulador de la red
 
 [`sitio_tamakodi`](sitio_tamakodi/README.md) es una **simulación** de cómo
-crecería TamaKodi: un panel para registrar cuentas bancarias y enlazarlas con
-cada equipo, y un mapa navegable de León con cientos de TamaKodi,
+crecería TamaKoDi: un panel para registrar cuentas bancarias y enlazarlas con
+cada equipo, y un mapa navegable de León con cientos de TamaKoDi,
 repetidores, gateways y servidores.
 
 ```powershell
@@ -149,7 +149,7 @@ py sitio_tamakodi/servidor.py
 ## Servidor propio
 
 [`servidor_tamakodi`](servidor_tamakodi/README.md) es el servidor para varios
-TamaKodi: guarda el token de Pey, registra la cuenta de cada equipo, crea los
+TamaKoDi: guarda el token de Pey, registra la cuenta de cada equipo, crea los
 cobros y avisa los pagos, con un
 [protocolo cifrado](servidor_tamakodi/PROTOCOLO.md). Las placas ya lo usan. Contra Pey
 real se probó un cobro QR con su aviso; falta el resto de las funciones.
@@ -161,15 +161,15 @@ El desarrollo avanza por pruebas. El plan y los resultados de cada una están en
 
 | Prueba | Tema | Código |
 |---|---|---|
-| 1 y 2 | ESP32-WROOM-32 con TFT y simulador web por USB | [tamacodi_first_test](arduino_code/tamacodi_first_test/README.md), [web_site](web_site/README.md) |
-| 3 | Comunicación LoRa entre dos Heltec (faltan pruebas de alcance) | [tamacodi_lora_test](arduino_code/tamacodi_lora_test/README.md) |
-| 4 | Heltec con pantalla TFT | [tamacodi_heltec_tft_test](arduino_code/tamacodi_heltec_tft_test/README.md) |
-| 5 | Heltec con TFT, teclado y microSD | [tamacodi_heltec_perifericos_test](arduino_code/tamacodi_heltec_perifericos_test/README.md) |
-| 6 y 7 | Aplicación TamaKodi y QR de cobro real por Wi-Fi | [tamacodi_app](arduino_code/tamacodi_app/README.md) |
-| 8 | QR de cobro por LoRa a través del gateway | [tamacodi_gateway](arduino_code/tamacodi_gateway/README.md) |
-| 9 | Confirmación de pagos, cobro por teléfono, enlaces, conciliación y cuentas | [tamacodi_app](arduino_code/tamacodi_app/README.md) |
+| 1 y 2 | ESP32-WROOM-32 con TFT y simulador web por USB | [tamakodi_first_test](arduino_code/tamakodi_first_test/README.md), [web_site](web_site/README.md) |
+| 3 | Comunicación LoRa entre dos Heltec (faltan pruebas de alcance) | [tamakodi_lora_test](arduino_code/tamakodi_lora_test/README.md) |
+| 4 | Heltec con pantalla TFT | [tamakodi_heltec_tft_test](arduino_code/tamakodi_heltec_tft_test/README.md) |
+| 5 | Heltec con TFT, teclado y microSD | [tamakodi_heltec_perifericos_test](arduino_code/tamakodi_heltec_perifericos_test/README.md) |
+| 6 y 7 | Aplicación TamaKoDi y QR de cobro real por Wi-Fi | [tamakodi_app](arduino_code/tamakodi_app/README.md) |
+| 8 | QR de cobro por LoRa a través del gateway | [tamakodi_gateway](arduino_code/tamakodi_gateway/README.md) |
+| 9 | Confirmación de pagos, cobro por teléfono, enlaces, conciliación y cuentas | [tamakodi_app](arduino_code/tamakodi_app/README.md) |
 | 10 | Servidor, cuentas y red de nodos (por ahora simulada) | [sitio_tamakodi](sitio_tamakodi/README.md) |
-| 11 | Audio con el amplificador MAX98357A | [tamacodi_audio_test](arduino_code/tamacodi_audio_test/README.md), [tamacodi_app](arduino_code/tamacodi_app/README.md#sonidos) |
+| 11 | Audio con el amplificador MAX98357A | [tamakodi_audio_test](arduino_code/tamakodi_audio_test/README.md), [tamakodi_app](arduino_code/tamakodi_app/README.md#sonidos) |
 
 ## Scripts
 
@@ -189,9 +189,9 @@ py scripts/pey_cuentas.py estado ID_DE_LA_CUENTA
 
 - No subas a Git `arduino_secrets.h`, `.env` ni licencias de las placas.
 - El token de Pey solo está en el servidor.
-- Los mensajes entre TamaKodi y el servidor van **cifrados** con una clave por
+- Los mensajes entre TamaKoDi y el servidor van **cifrados** con una clave por
   equipo. La prueba 3 no cifra.
-- Quien obtenga un TamaKodi puede extraer su clave: desactívalo en el servidor.
+- Quien obtenga un TamaKoDi puede extraer su clave: desactívalo en el servidor.
 - La aplicación acepta teclas por el puerto USB para pruebas, incluso las que
   crean cobros o los marcan pagados. Fuera de pruebas, desactiva
-  `SERIAL_TEST_KEYS` en `arduino_code/tamacodi_app/config.h`.
+  `SERIAL_TEST_KEYS` en `arduino_code/tamakodi_app/config.h`.

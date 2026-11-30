@@ -1,7 +1,7 @@
 """Genera hardware/diagrama_conexiones.png (requiere Pillow).
 
-Los pines deben coincidir con arduino_code/tamacodi_audio_test (pins.h y
-tft_setup.h) y con arduino_code/tamacodi_app/config.h.
+Los pines deben coincidir con arduino_code/tamakodi_audio_test (pins.h y
+tft_setup.h) y con arduino_code/tamakodi_app/config.h.
 """
 
 from pathlib import Path
@@ -80,7 +80,7 @@ def pin_y(number):
 
 
 # ------------------------------------------------------------------ Titulo
-text(WIDTH / 2, 50, "TamaKodi: diagrama de conexiones", 48, bold=True,
+text(WIDTH / 2, 50, "TamaKoDi: diagrama de conexiones", 48, bold=True,
      anchor="mm")
 text(WIDTH / 2, 105,
      "Heltec WiFi LoRa 32 V4 + TFT ILI9488 + microSD + teclado matricial"

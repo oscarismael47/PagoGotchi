@@ -1,7 +1,8 @@
 ## Experiments
 
 > El proyecto se llamaba TamaCoDi y su mascota, Codi. El 29/11/2026 pasaron a
-> llamarse **TamaKodi** y **Tama**. Las carpetas conservan el nombre anterior.
+> llamarse **TamaKoDi** y **Tama**. El 30/11/2026 las carpetas `tamacodi_*`,
+> también las de la microSD, pasaron a `tamakodi_*`.
 
 ## Estado actual del desarrollo
 
@@ -21,21 +22,21 @@ Actividades:
 2. Mostrar una pantalla estilo app con seis accesos funcionales ilustrados a la izquierda y avatar animado a la derecha.
 Resultado esperado:
 
-Confirmar que la pantalla muestra la interfaz TamaKodi en orientacion horizontal. La interaccion se agregara despues de elegir un metodo de entrada.
+Confirmar que la pantalla muestra la interfaz TamaKoDi en orientacion horizontal. La interaccion se agregara despues de elegir un metodo de entrada.
 
 Nota de arquitectura: La ESP32-WROOM-32 se utilizará inicialmente para desarrollar la interfaz. Posteriormente, se migrará el desarrollo a la Heltec ESP32 LoRa 32 V4, integrando la comunicación LoRa y las funcionalidades restantes.
 
 El desarrollo se dividirá en etapas para validar cada componente antes de integrar el sistema completo.
 
 El cableado y el sketch de esta primera prueba estan en
-[`arduino_code/tamacodi_first_test`](./arduino_code/tamacodi_first_test/README.md).
+[`arduino_code/tamakodi_first_test`](./arduino_code/tamakodi_first_test/README.md).
 
-### Segunda prueba. Simulación e interacción de TamaKodi desde computadora
+### Segunda prueba. Simulación e interacción de TamaKoDi desde computadora
 
-**Objetivo:** Crear un simulador web local para probar las funciones de TamaKodi, controlar las vistas de la ESP32 mediante USB serial y generar códigos QR CoDi reales desde la placa.
+**Objetivo:** Crear un simulador web local para probar las funciones de TamaKoDi, controlar las vistas de la ESP32 mediante USB serial y generar códigos QR CoDi reales desde la placa.
 
 **Actividades:**
-1. Implementar el sitio en `web_site` con las seis funciones del menú TamaKodi.
+1. Implementar el sitio en `web_site` con las seis funciones del menú TamaKoDi.
 2. Conectar la ESP32-WROOM-32 a una red Wi‑Fi de 2.4 GHz y guardar sus credenciales en un archivo local ignorado por Git.
 3. Conectar desde Chrome o Edge usando Web Serial a 115200 baudios.
 4. Ingresar el monto desde el teclado web; el ESP32 refleja el monto y el estado del flujo.
@@ -49,13 +50,13 @@ Poder navegar el simulador web, confirmar que cada comando cambia la vista de la
 
 ### Tercera prueba. Comunicación entre dos Heltec ESP32 LoRa 32 V4
 
-**Objetivo:** Implementar y validar un enlace de comunicación inalámbrica LoRa entre dos placas Heltec ESP32 LoRa 32 V4, permitiendo el intercambio bidireccional de información sin necesidad de una conexión directa a internet. Esta prueba busca establecer las bases para la comunicación entre el dispositivo TamaKodi y un servidor o gateway central encargado de procesar las solicitudes de generación de códigos QR CoDi.
+**Objetivo:** Implementar y validar un enlace de comunicación inalámbrica LoRa entre dos placas Heltec ESP32 LoRa 32 V4, permitiendo el intercambio bidireccional de información sin necesidad de una conexión directa a internet. Esta prueba busca establecer las bases para la comunicación entre el dispositivo TamaKoDi y un servidor o gateway central encargado de procesar las solicitudes de generación de códigos QR CoDi.
 
 **Actividades:**
 1. Configurar ambas placas Heltec ESP32 LoRa 32 V4 para utilizar el módulo de comunicación LoRa SX1262, estableciendo los mismos parámetros de comunicación: frecuencia, ancho de banda, factor de expansión (Spreading Factor), tasa de codificación (Coding Rate) y potencia de transmisión.
 2. Configurar una placa como transmisor y la segunda como receptor para realizar las primeras pruebas de comunicación inalámbrica.
 3. Implementar un protocolo básico de intercambio de mensajes que permita identificar el dispositivo emisor, el dispositivo receptor y el contenido de cada mensaje.
-4. Desarrollar una prueba de comunicación bidireccional para permitir que ambas placas puedan enviar y recibir información, simulando la interacción entre TamaKodi y un gateway.
+4. Desarrollar una prueba de comunicación bidireccional para permitir que ambas placas puedan enviar y recibir información, simulando la interacción entre TamaKoDi y un gateway.
 5. Implementar el envío de diferentes tipos de datos, incluyendo mensajes de texto, valores numéricos y solicitudes estructuradas en formato JSON.
 6. Evaluar la capacidad de transmisión de mensajes de diferentes tamaños, registrando el tiempo de envío, recepción y respuesta, así como la integridad de los datos transmitidos.
 7. Realizar pruebas de alcance y estabilidad de la comunicación en diferentes condiciones y distancias, identificando posibles pérdidas de paquetes o interrupciones en el enlace.
@@ -67,21 +68,21 @@ Establecer una comunicación inalámbrica bidireccional y estable entre dos plac
 
 Se espera comprobar la integridad de los datos transmitidos, medir el alcance de comunicación, identificar las limitaciones de tamaño de los mensajes y evaluar los tiempos de respuesta.
 
-Como resultado de esta prueba, se deberá contar con una base de comunicación que permita posteriormente transmitir solicitudes de generación de códigos QR, montos de cobro y respuestas del servidor entre el dispositivo TamaKodi y un gateway central.
+Como resultado de esta prueba, se deberá contar con una base de comunicación que permita posteriormente transmitir solicitudes de generación de códigos QR, montos de cobro y respuestas del servidor entre el dispositivo TamaKoDi y un gateway central.
 
 **Nota de arquitectura:**
 
-Para esta prueba se utilizarán dos placas Heltec ESP32 LoRa 32 V4, ambas equipadas con el transceptor LoRa SX1262. Una placa representará el dispositivo TamaKodi y la otra el gateway central.
+Para esta prueba se utilizarán dos placas Heltec ESP32 LoRa 32 V4, ambas equipadas con el transceptor LoRa SX1262. Una placa representará el dispositivo TamaKoDi y la otra el gateway central.
 
 La comunicación se realizará directamente mediante LoRa, sin utilizar Wi-Fi, MQTT o internet durante esta etapa. Se buscará establecer un protocolo de comunicación propio que posteriormente pueda ampliarse para incorporar identificadores de dispositivos, tipos de solicitudes, identificadores de transacción, confirmaciones de recepción y respuestas del servidor.
 
 El sketch inicial de intercambio de mensajes y ACK, junto con las instrucciones
 de carga y prueba, está en
-[`arduino_code/tamacodi_lora_test`](./arduino_code/tamacodi_lora_test/README.md).
+[`arduino_code/tamakodi_lora_test`](./arduino_code/tamakodi_lora_test/README.md).
 
 ### Cuarta prueba. Integración de la Heltec ESP32 LoRa 32 V4 con pantalla TFT
 
-**Objetivo:** Conectar una placa Heltec ESP32 LoRa 32 V4 con la pantalla TFT LCD 3.5 Pulgadas ILI9488 480x320 SPI Serial 4 Hilos y validar su funcionamiento, como paso previo a migrar la interfaz de TamaKodi y unirla con la comunicación LoRa.
+**Objetivo:** Conectar una placa Heltec ESP32 LoRa 32 V4 con la pantalla TFT LCD 3.5 Pulgadas ILI9488 480x320 SPI Serial 4 Hilos y validar su funcionamiento, como paso previo a migrar la interfaz de TamaKoDi y unirla con la comunicación LoRa.
 
 **Actividades:**
 1. Conectar la pantalla ILI9488 a los GPIO 38 a 42 del header J3, sin ocupar los pines del transceptor LoRa, la pantalla OLED, el amplificador de radio ni el USB.
@@ -99,7 +100,7 @@ La pantalla TFT muestra correctamente la imagen de prueba de forma estable, cont
 Esta prueba no utiliza LoRa, Wi-Fi, panel táctil ni microSD. Los GPIO 38 a 42 corresponden al conector GNSS, por lo que no se debe conectar un módulo GNSS al mismo tiempo. Una vez validada la pantalla, se migrará a la Heltec la interfaz desarrollada con la ESP32-WROOM-32 y se integrará con la comunicación de la tercera prueba.
 
 El cableado, el sketch y las instrucciones de carga están en
-[`arduino_code/tamacodi_heltec_tft_test`](./arduino_code/tamacodi_heltec_tft_test/README.md).
+[`arduino_code/tamakodi_heltec_tft_test`](./arduino_code/tamakodi_heltec_tft_test/README.md).
 
 ### Quinta prueba. Integración de la Heltec ESP32 LoRa 32 V4 con pantalla TFT, teclado matricial y microSD
 
@@ -111,7 +112,7 @@ El cableado, el sketch y las instrucciones de carga están en
 3. Conectar el teclado matricial usando cuatro filas (GPIO 44, 43, 34 y 3) y tres columnas (GPIO 4, 47 y 48). La columna de las teclas A, B, C y D no se utiliza.
 4. Cargar el sketch de periféricos y comprobar que la microSD se detecta, muestra su capacidad y permite escribir y leer un archivo.
 5. Presionar las 12 teclas y confirmar que cada una aparece correctamente en la pantalla.
-6. Ingresar un monto en centavos, borrarlo con `*` y guardarlo con `#` en el archivo `tamacodi_cobros.csv` de la microSD.
+6. Ingresar un monto en centavos, borrarlo con `*` y guardarlo con `#` en el archivo `tamakodi_cobros.csv` de la microSD.
 7. Verificar que la pantalla se mantenga estable mientras se accede a la microSD.
 
 **Resultado esperado:**
@@ -123,14 +124,14 @@ La Heltec muestra en la pantalla TFT las teclas y el monto capturados con el tec
 La pantalla TFT y la microSD comparten un bus SPI y se seleccionan mediante pines CS independientes; el transceptor LoRa utiliza otro bus. Esta prueba no utiliza LoRa, Wi-Fi, audio ni panel táctil. El módulo de audio MAX98357A se dejó pendiente para la undécima prueba, que mueve las columnas del GPIO 47 y 48 al 15 y 16. Después, el CS de la microSD pasó del GPIO 35 al 21 para apagar el LED de la placa.
 
 El cableado, el diagrama de conexiones, el sketch y las instrucciones de carga están en
-[`arduino_code/tamacodi_heltec_perifericos_test`](./arduino_code/tamacodi_heltec_perifericos_test/README.md).
+[`arduino_code/tamakodi_heltec_perifericos_test`](./arduino_code/tamakodi_heltec_perifericos_test/README.md).
 
-### Sexta prueba. Aplicación TamaKodi: mascota virtual para gestionar cobros
+### Sexta prueba. Aplicación TamaKoDi: mascota virtual para gestionar cobros
 
 **Objetivo:** Integrar en una Heltec ESP32 LoRa 32 V4 la pantalla TFT, el teclado matricial y la microSD en una aplicación de cobros con códigos QR, inspirada en una mascota virtual, que reemplace al simulador web de la segunda prueba.
 
 **Actividades:**
-1. Crear la aplicación en `arduino_code/tamacodi_app`, con los menús Cobro QR, Cobro por teléfono, Historial, Clientes, Reportes y Ajustes controlados con el teclado.
+1. Crear la aplicación en `arduino_code/tamakodi_app`, con los menús Cobro QR, Cobro por teléfono, Historial, Clientes, Reportes y Ajustes controlados con el teclado.
 2. Diseñar una mascota propia con animaciones por pantalla y reacciones a los cobros, niveles, energía y descanso.
 3. Solicitar el QR a Pey por Wi‑Fi sin detener las animaciones y confirmar manualmente el resultado de cada cobro.
 4. Guardar cobros y clientes en la microSD y mostrar totales del día, meta diaria y los últimos siete días.
@@ -146,11 +147,11 @@ Registrar y consultar cobros desde el dispositivo, sin computadora, con una inte
 Esta prueba usa Wi‑Fi para obtener el QR; la integración con LoRa queda pendiente. La aplicación no verifica pagos: el usuario los confirma después de revisar su banco. El cobro por teléfono solo registra una solicitud pendiente. El token de Pey se compila en el firmware y es extraíble de la flash.
 
 Las instrucciones de carga y uso están en
-[`arduino_code/tamacodi_app`](./arduino_code/tamacodi_app/README.md).
+[`arduino_code/tamakodi_app`](./arduino_code/tamakodi_app/README.md).
 
 ### Séptima prueba. Generación y visualización del QR de cobro real con la API de Pey
 
-**Objetivo:** Comprobar que la aplicación TamaKodi solicita un cobro real a la API de Pey desde la Heltec ESP32 LoRa 32 V4 y muestra en la pantalla TFT un código QR que pueda leerse correctamente con un teléfono.
+**Objetivo:** Comprobar que la aplicación TamaKoDi solicita un cobro real a la API de Pey desde la Heltec ESP32 LoRa 32 V4 y muestra en la pantalla TFT un código QR que pueda leerse correctamente con un teléfono.
 
 **Actividades:**
 1. Ampliar el código QR para que ocupe toda la altura de la pantalla, dejando el monto, la mascota y las teclas disponibles a la derecha.
@@ -175,24 +176,24 @@ con la API de Pey. Quedan por registrar la lectura con la aplicación bancaria
 La solicitud se envía por HTTPS a través de Wi‑Fi a `POST https://api.pey.mx/codi/qr`, en una tarea independiente para no detener las animaciones. Cada ejecución en modo real crea una solicitud de cobro en Pey. La confirmación del pago sigue siendo manual y la comunicación LoRa queda pendiente.
 
 El código y las instrucciones de uso están en
-[`arduino_code/tamacodi_app`](./arduino_code/tamacodi_app/README.md).
+[`arduino_code/tamakodi_app`](./arduino_code/tamakodi_app/README.md).
 
-### Octava prueba. QR de cobro por LoRa a través de un gateway, sin Wi‑Fi en TamaKodi
+### Octava prueba. QR de cobro por LoRa a través de un gateway, sin Wi‑Fi en TamaKoDi
 
-**Objetivo:** Generar el QR de cobro sin que TamaKodi tenga acceso a Wi‑Fi, apoyándose en una segunda Heltec ESP32 LoRa 32 V4 con internet que reciba la solicitud por LoRa, consulte la API de Pey y devuelva el QR.
+**Objetivo:** Generar el QR de cobro sin que TamaKoDi tenga acceso a Wi‑Fi, apoyándose en una segunda Heltec ESP32 LoRa 32 V4 con internet que reciba la solicitud por LoRa, consulte la API de Pey y devuelva el QR.
 
 **Actividades:**
-1. Crear el gateway en `arduino_code/tamacodi_gateway`, con conexión Wi‑Fi, solicitud a Pey y estado en la pantalla OLED.
-2. Cambiar la aplicación TamaKodi para pedir el cobro por LoRa, retirando de ella el Wi‑Fi y el token de Pey.
+1. Crear el gateway en `arduino_code/tamakodi_gateway`, con conexión Wi‑Fi, solicitud a Pey y estado en la pantalla OLED.
+2. Cambiar la aplicación TamaKoDi para pedir el cobro por LoRa, retirando de ella el Wi‑Fi y el token de Pey.
 3. Definir un protocolo con mensajes firmados con una clave compartida, envío del `qrString` en partes, reintentos y sin cobros duplicados al repetir una solicitud.
-4. Sincronizar la hora de TamaKodi desde el gateway y mostrar en pantalla la señal y el avance de la transferencia.
+4. Sincronizar la hora de TamaKoDi desde el gateway y mostrar en pantalla la señal y el avance de la transferencia.
 5. Probar el enlace con una respuesta de prueba de 520 caracteres, sin llamar a Pey.
 6. Generar un cobro real de monto pequeño, escanear el QR y comprobar monto y concepto.
 7. Probar el comportamiento con el gateway apagado o sin Wi‑Fi, y repetir las pruebas a distintas distancias.
 
 **Resultado esperado:**
 
-TamaKodi muestra un QR de cobro de Pey obtenido únicamente por LoRa, en pocos segundos, y avisa con claridad cuando el gateway no está disponible.
+TamaKoDi muestra un QR de cobro de Pey obtenido únicamente por LoRa, en pocos segundos, y avisa con claridad cuando el gateway no está disponible.
 
 **Resultado obtenido (29/11/2026):**
 
@@ -203,11 +204,11 @@ La prueba del enlace sin llamar a Pey se completó 3 de 3 veces: 520 caracteres 
 Los mensajes van firmados con HMAC-SHA256, pero no cifrados. La radio usa 915 MHz, SF9 y 125 kHz. La confirmación del pago sigue siendo manual.
 
 El protocolo y las instrucciones de carga están en
-[`arduino_code/tamacodi_gateway`](./arduino_code/tamacodi_gateway/README.md).
+[`arduino_code/tamakodi_gateway`](./arduino_code/tamakodi_gateway/README.md).
 
 ### Novena prueba. Funciones de la API de Pey: confirmación de pagos, cobro por teléfono, enlaces, conciliación y cuentas
 
-**Objetivo:** Aprovechar la API de Pey para que TamaKodi confirme los pagos automáticamente y amplíe las formas de cobro, manteniendo la comunicación por LoRa a través del gateway.
+**Objetivo:** Aprovechar la API de Pey para que TamaKoDi confirme los pagos automáticamente y amplíe las formas de cobro, manteniendo la comunicación por LoRa a través del gateway.
 
 **Actividades:**
 1. Confirmación automática: consultar `GET /transaction/codi/qr/{id}` mientras el QR está en pantalla y celebrar el pago.
@@ -221,7 +222,7 @@ El protocolo y las instrucciones de carga están en
 
 **Resultado esperado:**
 
-TamaKodi crea cobros por QR, teléfono o enlace, avisa por sí solo cuando se pagan y mantiene su historial de acuerdo con Pey.
+TamaKoDi crea cobros por QR, teléfono o enlace, avisa por sí solo cuando se pagan y mantiene su historial de acuerdo con Pey.
 
 **Resultado obtenido (29/11/2026):**
 
@@ -229,32 +230,32 @@ La prueba del protocolo con respuestas simuladas completó 7 de 7 pasos: las con
 
 **Nota de arquitectura:**
 
-No se usa servidor ni webhooks: el gateway consulta a Pey cuando TamaKodi lo pide, cada 6 s mientras hay un cobro en pantalla. Pey no ofrece anular un cobro, por lo que cancelar solo cambia el registro local. El protocolo LoRa pasó a la versión 2. Después de la prueba se retiró el menú Clientes.
+No se usa servidor ni webhooks: el gateway consulta a Pey cuando TamaKoDi lo pide, cada 6 s mientras hay un cobro en pantalla. Pey no ofrece anular un cobro, por lo que cancelar solo cambia el registro local. El protocolo LoRa pasó a la versión 2. Después de la prueba se retiró el menú Clientes.
 
 El uso está en
-[`arduino_code/tamacodi_app`](./arduino_code/tamacodi_app/README.md) y el protocolo en
-[`arduino_code/tamacodi_gateway`](./arduino_code/tamacodi_gateway/README.md).
+[`arduino_code/tamakodi_app`](./arduino_code/tamakodi_app/README.md) y el protocolo en
+[`arduino_code/tamakodi_gateway`](./arduino_code/tamakodi_gateway/README.md).
 
 
-### Décima prueba. Servidor, cuentas bancarias por TamaKodi y red de nodos Heltec
+### Décima prueba. Servidor, cuentas bancarias por TamaKoDi y red de nodos Heltec
 
-**Objetivo:** Permitir que cada TamaKodi registre en Pey la cuenta bancaria donde recibirá sus pagos, con el token de Pey guardado en un servidor propio, y preparar una red de nodos Heltec para que varios equipos usen los gateways cercanos.
+**Objetivo:** Permitir que cada TamaKoDi registre en Pey la cuenta bancaria donde recibirá sus pagos, con el token de Pey guardado en un servidor propio, y preparar una red de nodos Heltec para que varios equipos usen los gateways cercanos.
 
-**Arquitectura objetivo:** varios TamaKodi → nodos repetidores → gateways propios → servidor → API de Pey. Pey avisa los pagos al servidor mediante webhooks.
+**Arquitectura objetivo:** varios TamaKoDi → nodos repetidores → gateways propios → servidor → API de Pey. Pey avisa los pagos al servidor mediante webhooks.
 
 **Actividades:**
 1. Crear un servidor que guarde el token de Pey, relacione cada equipo con su cuenta bancaria y haga todas las llamadas a la API. El gateway solo comunica LoRa con el servidor.
-2. Registrar desde TamaKodi la cuenta bancaria (CLABE, titular y tipo) con `POST /bank-account` y mostrar su estado hasta que esté activa.
+2. Registrar desde TamaKoDi la cuenta bancaria (CLABE, titular y tipo) con `POST /bank-account` y mostrar su estado hasta que esté activa.
 3. Cobrar por QR y por teléfono indicando la cuenta del equipo, y conciliar solo sus movimientos con `GET /transaction/bank-account/{id}`.
-4. Cifrar la comunicación entre cada TamaKodi y el servidor con una clave por equipo.
-5. Recibir los webhooks de pago en el servidor y avisar a TamaKodi sin consultas periódicas.
+4. Cifrar la comunicación entre cada TamaKoDi y el servidor con una clave por equipo.
+5. Recibir los webhooks de pago en el servidor y avisar a TamaKoDi sin consultas periódicas.
 6. Medir el alcance real entre dos placas.
 7. Agregar direcciones, límite de saltos y un nodo repetidor.
-8. Atender varios TamaKodi y varios gateways sin crear cobros duplicados.
+8. Atender varios TamaKoDi y varios gateways sin crear cobros duplicados.
 
 **Resultado esperado:**
 
-Cada TamaKodi recibe los pagos en su propia cuenta y recibe el aviso de pago a través de la red, sin guardar el token de Pey en ninguna placa.
+Cada TamaKoDi recibe los pagos en su propia cuenta y recibe el aviso de pago a través de la red, sin guardar el token de Pey en ninguna placa.
 
 **Nota de arquitectura:**
 
@@ -267,9 +268,9 @@ Todo es simulado: no llama a Pey ni usa las placas.
 
 - Un servidor propio guarda cuentas, equipos y cobros.
 - El administrador registra cuentas bancarias, cada una con un ID, y las enlaza
-  con un TamaKodi, que se identifica con su ID de equipo.
+  con un TamaKoDi, que se identifica con su ID de equipo.
 - Un mapa navegable de León, Guanajuato (22 × 17 km, calles de OpenStreetMap)
-  muestra de 100 a 1500 TamaKodi, 55 repetidores, 27 gateways y 6 servidores de
+  muestra de 100 a 1500 TamaKoDi, 55 repetidores, 27 gateways y 6 servidores de
   zona. Los equipos aparecen solo mientras cobran y cada tipo de nodo se puede
   ocultar. Cada nodo se puede
   consultar y cada antena se puede apagar.
@@ -278,7 +279,7 @@ Todo es simulado: no llama a Pey ni usa las placas.
   automáticos. El enlace solo cobra a la cuenta principal, porque
   Pey no permite indicar la cuenta que lo recibe.
 
-Resultados del modelo (alcance supuesto de 1.5 km hacia un TamaKodi y 3 km entre
+Resultados del modelo (alcance supuesto de 1.5 km hacia un TamaKoDi y 3 km entre
 antenas, un cobro por equipo cada 7 minutos, 8 canales):
 
 | Equipos y radio | Cobros entregados | Tiempo medio de entrega |
@@ -304,7 +305,7 @@ real en Pey y los webhooks.
 
 En [`servidor_tamakodi`](servidor_tamakodi/README.md), sin nodos router:
 
-- Protocolo con una clave por equipo y contenido cifrado entre TamaKodi y el
+- Protocolo con una clave por equipo y contenido cifrado entre TamaKoDi y el
   servidor; ya incluye los campos para agregar routers.
 - Servidor con alta de equipos y gateways, registro de cuentas, cobros,
   conciliación por equipo, consulta de pagos, avisos con confirmación y
@@ -312,7 +313,7 @@ En [`servidor_tamakodi`](servidor_tamakodi/README.md), sin nodos router:
 - Probado en la computadora con Pey simulado y un equipo virtual, incluso
   perdiendo el 20 % de las tramas.
 
-**Resultado en las placas (30/11/2026):** se cargó el firmware nuevo en TamaKodi
+**Resultado en las placas (30/11/2026):** se cargó el firmware nuevo en TamaKoDi
 y en el gateway, con el servidor simulado en una computadora de la misma red. El
 cifrado de la placa coincidió con el del servidor y la prueba del enlace
 completó 27 de 27 pasos en tres corridas (consultas de cerca de 1 s, QR en 5 s,
@@ -320,8 +321,8 @@ conciliación en 11 s, aviso confirmado), con dos reintentos recuperados. El
 enlace siguió funcionando tras reiniciar el servidor y ambas placas.
 
 **Cobro real a través del servidor (30/11/2026):** con el servidor usando Pey
-real se creó desde TamaKodi un QR de $0.01 y se pagó. El servidor detectó el pago
-unos 3 s después y TamaKodi confirmó el aviso en el segundo envío.
+real se creó desde TamaKoDi un QR de $0.01 y se pagó. El servidor detectó el pago
+unos 3 s después y TamaKoDi confirmó el aviso en el segundo envío.
 
 Pendiente: probar contra Pey real el cobro por teléfono, el enlace, la
 conciliación y el registro de cuenta; registrar la cuenta desde el equipo y
@@ -329,21 +330,21 @@ publicar el servidor con HTTPS.
 
 ### Undécima prueba. Audio con el amplificador MAX98357A
 
-**Objetivo:** Dar sonido a TamaKodi con el amplificador I2S MAX98357A y una bocina, sin perder la pantalla, la microSD, el teclado ni la radio LoRa.
+**Objetivo:** Dar sonido a TamaKoDi con el amplificador I2S MAX98357A y una bocina, sin perder la pantalla, la microSD, el teclado ni la radio LoRa.
 
 **Actividades:**
 1. Soldar los contactos superiores GPIO 15 y 16 y mover a ellos las columnas 2 y 3 del teclado (antes en GPIO 47 y 48).
 2. Conectar el amplificador: LRC en GPIO 33, BCLK en GPIO 47, DIN en GPIO 48, Vin en 5V y GND. La bocina va solo a los bornes del módulo. El CS de la microSD va en GPIO 21 para dejar apagado el LED de la placa.
-3. Cargar `tamacodi_audio_test`, comprobar las 12 teclas y escuchar los sonidos.
+3. Cargar `tamakodi_audio_test`, comprobar las 12 teclas y escuchar los sonidos.
 4. Subir el volumen al máximo y confirmar que la placa no se reinicia.
 5. Integrar los sonidos en la aplicación, con ajuste de volumen y silencio.
 6. Comprobar que el audio no corte las animaciones ni empeore el enlace LoRa, y definir la alimentación del amplificador con batería.
 
 **Resultado esperado:**
 
-TamaKodi avisa con sonidos las teclas, el QR listo, el pago confirmado, los errores y los estados de Tama.
+TamaKoDi avisa con sonidos las teclas, el QR listo, el pago confirmado, los errores y los estados de Tama.
 
 **Resultado obtenido (30/11/2026):** el sketch de prueba y la aplicación con sonidos se cargaron en la placa; ambos inician el audio y responden por el puerto serie. En la aplicación se recorrieron los 18 sonidos a volumen 1. Con el audio iniciado, la prueba del enlace LoRa sin llamar a Pey completó 7 de 7 pasos, con las placas cercanas y RSSI de alrededor de -48 dBm. Después se cambiaron los tonos de onda cuadrada por una voz más suave para Tama, generada por código, y se confirmó que el LED de la placa quedó apagado. Un recorrido en modo demo por todas las funciones se completó y se dio por correcto. Quedan por probar las 12 teclas físicas, el volumen máximo de forma sostenida, el alcance LoRa y la alimentación con batería.
 
 El cableado y las instrucciones están en
-[`arduino_code/tamacodi_audio_test`](./arduino_code/tamacodi_audio_test/README.md).
+[`arduino_code/tamakodi_audio_test`](./arduino_code/tamakodi_audio_test/README.md).

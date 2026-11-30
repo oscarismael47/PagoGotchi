@@ -1,7 +1,7 @@
-# Simulador serial TamaKodi
+# Simulador serial TamaKoDi
 
 > Solo para las pruebas 1 y 2 con la ESP32-WROOM-32. La aplicacion actual,
-> [`tamacodi_app`](../arduino_code/tamacodi_app/README.md), usa teclado propio y no necesita este sitio.
+> [`tamakodi_app`](../arduino_code/tamakodi_app/README.md), usa teclado propio y no necesita este sitio.
 
 Sitio local para controlar la ESP32 por USB serial y reflejar sus pantallas.
 En **Cobro QR**, el navegador envía el monto y la placa se conecta por Wi‑Fi a
@@ -19,7 +19,7 @@ la API de Pey/CoDi; el sitio refleja el QR que la ESP32 genera y muestra.
 ## Credenciales del firmware
 
 La placa toma el SSID, la contraseña Wi‑Fi y el token de Pey desde
-`arduino_code/tamacodi_first_test/arduino_secrets.h`, que está excluido de Git.
+`arduino_code/tamakodi_first_test/arduino_secrets.h`, que está excluido de Git.
 Edita ese archivo localmente con la red de **2.4 GHz** y un token API válido.
 El archivo de ejemplo está en `arduino_secrets.h.example`.
 

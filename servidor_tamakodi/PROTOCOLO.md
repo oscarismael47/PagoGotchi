@@ -1,15 +1,15 @@
-# Protocolo TamaKodi 3
+# Protocolo TamaKoDi 3
 
-Comunica cada TamaKodi con el [servidor](README.md) a través de un gateway.
-Todo el contenido va **cifrado entre el TamaKodi y el servidor**: ni el gateway
+Comunica cada TamaKoDi con el [servidor](README.md) a través de un gateway.
+Todo el contenido va **cifrado entre el TamaKoDi y el servidor**: ni el gateway
 ni un futuro router tienen la clave.
 
 ```text
-TamaKodi ◀── LoRa ──▶ [router, a futuro] ◀── LoRa ──▶ Gateway ◀── HTTPS ──▶ Servidor
+TamaKoDi ◀── LoRa ──▶ [router, a futuro] ◀── LoRa ──▶ Gateway ◀── HTTPS ──▶ Servidor
 ```
 
 > **Estado:** implementado en el [servidor](protocolo.py) y en el firmware
-> ([`protocol.cpp`](../arduino_code/tamacodi_app/protocol.cpp)), y probado con las
+> ([`protocol.cpp`](../arduino_code/tamakodi_app/protocol.cpp)), y probado con las
 > dos placas. No es compatible con la versión 2.
 
 Los números de varios bytes van en *little endian*. Los textos van como un byte
@@ -24,8 +24,8 @@ Máximo 220 bytes: 12 de cabecera, hasta 200 cifrados y 8 de firma.
 | 0 | 1 | magia | `0x54` (`T`) |
 | 1 | 1 | versión | `3` |
 | 2 | 1 | ttl | Saltos restantes; inicia en 3. **No autenticado** |
-| 3 | 1 | sentido | `0` subida (TamaKodi → servidor), `1` bajada |
-| 4 | 4 | equipo | ID del TamaKodi: origen en subida, destino en bajada |
+| 3 | 1 | sentido | `0` subida (TamaKoDi → servidor), `1` bajada |
+| 4 | 4 | equipo | ID del TamaKoDi: origen en subida, destino en bajada |
 | 8 | 4 | contador | Nunca se repite con la misma clave |
 | 12 | 1 a 200 | contenido | Mensaje cifrado |
 | final | 8 | firma | Etiqueta de AES-CCM |
@@ -38,7 +38,7 @@ elige por cuál responder.
 | Elemento | Valor |
 |---|---|
 | Algoritmo | AES-128-CCM con etiqueta de 8 bytes |
-| Clave del equipo | 16 bytes al azar, distinta en cada TamaKodi |
+| Clave del equipo | 16 bytes al azar, distinta en cada TamaKoDi |
 | Clave de subida | Primeros 16 bytes de `HMAC-SHA256(clave, "TK3 subida")` |
 | Clave de bajada | Primeros 16 bytes de `HMAC-SHA256(clave, "TK3 bajada")` |
 | Nonce (13 bytes) | sentido (1), equipo (4), contador (4), cuatro ceros |
@@ -59,7 +59,7 @@ Clave `000102030405060708090a0b0c0d0e0f`, subida, equipo `0x11223344`, contador
 
 - **Cada transmisión usa un contador nuevo**, también los reintentos. Lo que
   identifica una solicitud repetida es su referencia.
-- El TamaKodi guarda su contador en la memoria interna por bloques: reserva 256,
+- El TamaKoDi guarda su contador en la memoria interna por bloques: reserva 256,
   los usa y, al arrancar, sigue desde el último bloque reservado. Si se borra la
   memoria, hay que darle de alta otra vez con una clave nueva.
 - El servidor usa como contador de bajada el mayor entre el anterior más uno y la
@@ -141,7 +141,7 @@ El servidor avisa sin que el equipo pregunte.
 | 1 pago | `1`, textos `id del cobro` y `id del pago`, centavos (4), fecha (4) |
 | 2 cuenta | `2`, texto `estado` |
 
-- El TamaKodi responde `NOTICE_ACK` **cada vez** que recibe un aviso.
+- El TamaKoDi responde `NOTICE_ACK` **cada vez** que recibe un aviso.
 - Un pago puede avisarse más de una vez o llegar también en una consulta: se
   identifica por el `id del pago` y se registra una sola vez.
 - Sin confirmación, el servidor repite a los 8, 20 y 60 s y después cada 5 min,
@@ -151,7 +151,7 @@ El servidor avisa sin que el equipo pregunte.
 
 ```text
 Cobro                                     Aviso de pago
-TamaKodi            Servidor              TamaKodi            Servidor
+TamaKoDi            Servidor              TamaKoDi            Servidor
    │── REQUEST r ──────▶│                    │                    │── consulta a Pey
    │◀───── WORKING r ───│── llama a Pey      │◀────── NOTICE n ───│
    │◀──── PART r 0/3 ───│                    │── NOTICE_ACK n ───▶│
@@ -181,7 +181,7 @@ La trama ya lo permite sin cambiar de versión:
 2. Descartar las repetidas comparando `sentido`, `equipo` y `contador` durante
    unos segundos.
 3. Esperar un tiempo al azar y escuchar antes de transmitir.
-4. Alargar las esperas del TamaKodi según los saltos.
+4. Alargar las esperas del TamaKoDi según los saltos.
 
 El router no autentica las tramas, así que alguien podría hacerle reenviar basura.
 Antes de desplegarlo hay que limitar cuántas reenvía por equipo y minuto, o
@@ -191,7 +191,7 @@ agregar una firma de red.
 
 Quien escuche la radio ve el ID del equipo, el sentido, el contador, el tamaño y
 el momento de cada trama, pero no montos, teléfonos, cuentas ni QR. Quien
-obtenga un TamaKodi puede extraer **su** clave de la memoria: se desactiva ese
+obtenga un TamaKoDi puede extraer **su** clave de la memoria: se desactiva ese
 equipo en el servidor sin afectar a los demás.
 
 ## Pendiente en el firmware

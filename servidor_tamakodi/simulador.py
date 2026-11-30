@@ -1,4 +1,4 @@
-"""TamaKodi y gateway virtuales que hablan con el servidor por HTTP.
+"""TamaKoDi y gateway virtuales que hablan con el servidor por HTTP.
 
 Sirve de referencia para el firmware y para probar sin placas:
 
@@ -222,7 +222,7 @@ def tour(device: Device) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="TamaKodi virtual.")
+    parser = argparse.ArgumentParser(description="TamaKoDi virtual.")
     parser.add_argument("--perdida", type=float, default=0,
                         help="porcentaje de tramas LoRa perdidas")
     args = parser.parse_args()

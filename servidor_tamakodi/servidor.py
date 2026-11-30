@@ -1,4 +1,4 @@
-"""Servidor TamaKodi: API para gateways, avisos de Pey y administracion.
+"""Servidor TamaKoDi: API para gateways, avisos de Pey y administracion.
 
     py servidor.py nuevo-equipo --nombre "Puesto 1" --principal
     py servidor.py nuevo-gateway --nombre "Mercado"
@@ -42,7 +42,7 @@ log = logging.getLogger("tamakodi")
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "TamaKodi"
+    server_version = "TamaKoDi"
     protocol_version = "HTTP/1.1"  # el gateway reutiliza la conexion
     timeout = 90
     service: Service  # lo asigna make_server
@@ -196,7 +196,7 @@ def serve(args, base: Base) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Servidor TamaKodi.")
+    parser = argparse.ArgumentParser(description="Servidor TamaKoDi.")
     parser.add_argument("--base", type=Path, default=DEFAULT_DB)
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("servir", help="Inicia el servidor")
@@ -205,7 +205,7 @@ def main() -> None:
     run.add_argument("--pey", choices=["simulado", "real"], default="simulado")
     run.add_argument("--variable", default="PEY_API_KEY",
                      help="nombre de la variable con el token de Pey (no el token)")
-    device = commands.add_parser("nuevo-equipo", help="Da de alta un TamaKodi")
+    device = commands.add_parser("nuevo-equipo", help="Da de alta un TamaKoDi")
     device.add_argument("--nombre", required=True)
     device.add_argument("--principal", action="store_true",
                         help="cobra en la cuenta del titular del token de Pey")
@@ -226,7 +226,7 @@ def main() -> None:
         serve(args, base)
     elif args.command == "nuevo-equipo":
         device_id, key = base.add_device(args.nombre, args.principal)
-        print("Copia en arduino_secrets.h del TamaKodi (no se mostrara de nuevo):")
+        print("Copia en arduino_secrets.h del TamaKoDi (no se mostrara de nuevo):")
         print(f"#define TAMA_DEVICE_ID 0x{device_id:08X}")
         print(f'#define TAMA_DEVICE_KEY "{key.hex()}"')
     elif args.command == "nuevo-gateway":

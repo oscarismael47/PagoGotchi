@@ -48,7 +48,7 @@ def test_answer(op: p.Op, cents: int, now: int) -> str:
     """Respuestas con la forma de las reales, para probar la radio y la red."""
     cents = cents or TEST_CENTS
     if op == p.Op.CREATE_QR:
-        content = "TamaKodi PRUEBA LORA - NO ES UN COBRO - "
+        content = "TamaKoDi PRUEBA LORA - NO ES UN COBRO - "
         return "QRTEST0001\n" + content.ljust(520, "X")
     if op == p.Op.CREATE_PUSH:
         return "TXTEST0001\n00000000000000000001"
@@ -385,7 +385,7 @@ class Service:
     def _register(self, device, request: p.Request) -> str:
         holder = request.holder.strip()
         account, state = self.pey.register_account(
-            f"TamaKodi {device['id']:08X}", holder, request.clabe,
+            f"TamaKoDi {device['id']:08X}", holder, request.clabe,
             request.business, request.tax_id)
         digits = request.clabe[-4:]
         self.base.run(

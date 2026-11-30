@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>TamaKodi | Red y cuentas</title>
+  <title>TamaKoDi | Red y cuentas</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/estilos.css">
 </head>
 <body>
   <header>
-    <div class="brand"><span>Tama</span>Kodi</div>
+    <div class="brand"><span>Tama</span>KoDi</div>
     <nav aria-label="Secciones">
       <a href="#red" data-tab="red">Red</a>
       <a href="#cuentas" data-tab="cuentas">Cuentas</a>
@@ -33,7 +33,7 @@
             <option value="4">4×</option>
           </select>
         </label>
-        <label>TamaKodi simulados
+        <label>TamaKoDi simulados
           <select id="population">
             <option value="100">100</option>
             <option value="300">300</option>
@@ -66,7 +66,7 @@
                 <option value="8" selected>8</option>
               </select>
             </label>
-            <label>Alcance al TamaKodi <output id="handheld-value">1.5 km</output>
+            <label>Alcance al TamaKoDi <output id="handheld-value">1.5 km</output>
               <input id="handheld" type="range" min="0.3" max="5" step="0.1" value="1.5">
             </label>
             <label>Entre antenas <output id="range-value">3.0 km</output>
@@ -81,7 +81,7 @@
       <fieldset class="layers">
         <legend>Mostrar</legend>
         <label><input type="checkbox" data-layer="device" checked>
-          <canvas data-icon="device" aria-hidden="true"></canvas>TamaKodi</label>
+          <canvas data-icon="device" aria-hidden="true"></canvas>TamaKoDi</label>
         <label><input type="checkbox" data-layer="repeater" checked>
           <canvas data-icon="repeater" aria-hidden="true"></canvas>Repetidores</label>
         <label><input type="checkbox" data-layer="gateway" checked>
@@ -104,7 +104,7 @@
           </div>
           <ul class="legend">
             <li>Arrastra para moverte y usa la rueda para acercar</li>
-            <li>Los TamaKodi aparecen solo mientras cobran</li>
+            <li>Los TamaKoDi aparecen solo mientras cobran</li>
             <li><i class="dot mint"></i>Solicitud / cobrando</li>
             <li><i class="dot blue"></i>Respuesta (QR, solicitud o enlace)</li>
             <li><i class="dot yellow"></i>Pago</li>
@@ -154,19 +154,19 @@
       </div>
       <div class="table"><table>
         <thead><tr><th>ID de cuenta</th><th>Negocio</th><th>CLABE</th><th>Estado</th>
-          <th>TamaKodi enlazados</th><th>Acciones</th></tr></thead>
+          <th>TamaKoDi enlazados</th><th>Acciones</th></tr></thead>
         <tbody id="accounts"></tbody>
       </table></div>
     </section>
 
     <section data-view="equipos" hidden>
-      <h1>Equipos TamaKodi</h1>
+      <h1>Equipos TamaKoDi</h1>
       <p class="note">Cada equipo se identifica con su ID. El servidor busca la cuenta
         enlazada y rechaza a los equipos sin cuenta activa.</p>
       <form id="device-form" class="card">
         <label>Nombre corto <input name="name" required maxlength="20"></label>
         <label>ID (vacío para generarlo) <input name="id" maxlength="24" placeholder="TK-A1B2C3"></label>
-        <div class="actions"><button type="submit">Agregar TamaKodi</button></div>
+        <div class="actions"><button type="submit">Agregar TamaKoDi</button></div>
       </form>
       <div class="search">
         <input id="device-search" type="search" placeholder="Buscar equipo por ID, nombre o cuenta">
@@ -184,7 +184,7 @@
       <div id="totals" class="totals"></div>
       <h2>Últimos cobros</h2>
       <div class="table"><table>
-        <thead><tr><th>Hora</th><th>Cobro</th><th>Tipo</th><th>TamaKodi</th><th>Cuenta</th>
+        <thead><tr><th>Hora</th><th>Cobro</th><th>Tipo</th><th>TamaKoDi</th><th>Cuenta</th>
           <th>Monto</th><th>Estado</th><th>Gateway</th><th>Repetidos</th></tr></thead>
         <tbody id="charges"></tbody>
       </table></div>

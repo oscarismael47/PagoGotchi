@@ -1,11 +1,11 @@
-# Servidor TamaKodi
+# Servidor TamaKoDi
 
-Servidor propio para que varios TamaKodi cobren a través de sus gateways. Guarda
+Servidor propio para que varios TamaKoDi cobren a través de sus gateways. Guarda
 el token de Pey, relaciona cada equipo con su cuenta bancaria, crea los cobros y
 avisa cuando se pagan. Habla el [protocolo 3](PROTOCOLO.md).
 
 ```text
-TamaKodi ◀── LoRa ──▶ Gateway ◀── HTTPS ──▶ Servidor ◀── HTTPS ──▶ Pey
+TamaKoDi ◀── LoRa ──▶ Gateway ◀── HTTPS ──▶ Servidor ◀── HTTPS ──▶ Pey
                                                ▲
                                    avisos de Pey (webhooks)
 ```
@@ -43,7 +43,7 @@ py servidor.py servir
 
 | Comando | Qué hace |
 |---|---|
-| `nuevo-equipo --nombre N [--principal]` | Crea el ID y la clave de un TamaKodi; se muestran una vez |
+| `nuevo-equipo --nombre N [--principal]` | Crea el ID y la clave de un TamaKoDi; se muestran una vez |
 | `nuevo-gateway --nombre N` | Crea el token de un gateway; se muestra una vez |
 | `lista` | Equipos, estado de sus cuentas y última conexión de los gateways |
 | `desactivar ID` / `activar ID` | Deja de atender un equipo perdido, o lo recupera |
@@ -146,12 +146,12 @@ El programa habla HTTP. Para usarlo fuera de tu computadora:
 | `pey.py` | Pey simulado y real |
 | `base.py` | Base de datos y altas |
 | `servidor.py` | HTTP y administración |
-| `simulador.py` | TamaKodi y gateway virtuales; referencia para el firmware |
+| `simulador.py` | TamaKoDi y gateway virtuales; referencia para el firmware |
 | `pruebas.py` | Pruebas automáticas |
 
 ## Pendiente
 
-1. Registrar la cuenta desde el TamaKodi
+1. Registrar la cuenta desde el TamaKoDi
    ([pendiente en el firmware](PROTOCOLO.md#pendiente-en-el-firmware)).
 2. Probar con `--pey real` el cobro por teléfono, el enlace, la conciliación y el
    registro de cuenta, y confirmar los webhooks con Pey.

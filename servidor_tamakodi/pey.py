@@ -69,7 +69,7 @@ class PeySimulado:
 
     def create_qr(self, cents, expiry, label, num_ref, account):
         pey_id = self._create(QR, cents, account)
-        content = f"TamaKodi SIMULADO - NO ES UN COBRO REAL - {pey_id} "
+        content = f"TamaKoDi SIMULADO - NO ES UN COBRO REAL - {pey_id} "
         return pey_id, content.ljust(520, "X")
 
     def create_push(self, cents, phone, expiry, label, num_ref, account):
@@ -138,7 +138,7 @@ class PeyReal:
 
     def _call(self, path: str, body: dict | None = None):
         headers = {"Accept": "application/json",
-                   "User-Agent": "TamaKodi/3",
+                   "User-Agent": "TamaKoDi/3",
                    "Authorization": f"Bearer {self._api_key}"}
         data = None
         if body is not None:
@@ -174,7 +174,7 @@ class PeyReal:
     @staticmethod
     def _common(body: dict, label: str, num_ref: int, account: str | None) -> dict:
         body["numRef"] = str(num_ref % 10_000_000)
-        body["metadata"] = {"origen": "TamaKodi"}
+        body["metadata"] = {"origen": "TamaKoDi"}
         if label:
             body["concept"] = label
         if account:
@@ -195,7 +195,7 @@ class PeyReal:
     def create_link(self, cents, label, num_ref):
         body = {"amount": cents / 100, "successUrl": self.success_url,
                 "backUrl": self.back_url, "clientReferenceId": str(num_ref),
-                "metadata": {"origen": "TamaKodi"}}
+                "metadata": {"origen": "TamaKoDi"}}
         if label:
             body["metadata"]["concepto"] = label
         data = self._call("/payment-link/create", body)

@@ -26,8 +26,8 @@ KEY_SIZE = 16
 MAX_FRAME = 220
 MAX_PAYLOAD = MAX_FRAME - HEADER.size - TAG_SIZE  # 200
 
-UP = 0  # TamaKodi -> servidor
-DOWN = 1  # servidor -> TamaKodi
+UP = 0  # TamaKoDi -> servidor
+DOWN = 1  # servidor -> TamaKoDi
 
 MESSAGE = struct.Struct("<BI")  # tipo, referencia
 RESULT_CHUNK = 192
@@ -137,7 +137,7 @@ def peek(frame: bytes) -> Header:
         raise ProtocolError("longitud no valida")
     magic, version, ttl, direction, device_id, counter = HEADER.unpack_from(frame)
     if magic != MAGIC or version != VERSION or direction not in (UP, DOWN):
-        raise ProtocolError("no es una trama TamaKodi 3")
+        raise ProtocolError("no es una trama TamaKoDi 3")
     return Header(ttl, direction, device_id, counter)
 
 

@@ -1,4 +1,4 @@
-"""Servidor del sitio TamaKodi: panel de administracion y simulador de red.
+"""Servidor del sitio TamaKoDi: panel de administracion y simulador de red.
 
 Es una SIMULACION: no hace llamadas a Pey, no usa ningun token y los cobros
 no mueven dinero. Solo usa la biblioteca estandar de Python.
@@ -353,7 +353,7 @@ class Store:
     # ---------------------------------------------------- Gateway y simulador
 
     def gateway_request(self, data: dict) -> dict:
-        """Un gateway entrega la solicitud de cobro de un TamaKodi.
+        """Un gateway entrega la solicitud de cobro de un TamaKoDi.
 
         Si llega repetida (reintento u otro gateway) devuelve el mismo cobro.
         """
@@ -531,7 +531,7 @@ def main() -> None:
                         help="archivo de datos (se crea con ejemplos)")
     args = parser.parse_args()
     server = create_server(args.port, args.db)
-    print(f"Sitio TamaKodi en http://127.0.0.1:{args.port} (simulacion)")
+    print(f"Sitio TamaKoDi en http://127.0.0.1:{args.port} (simulacion)")
     print("Ctrl+C para detenerlo.")
     try:
         server.serve_forever()

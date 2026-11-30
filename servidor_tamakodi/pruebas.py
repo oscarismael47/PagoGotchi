@@ -393,7 +393,7 @@ class RealAdapterTests(unittest.TestCase):
         self.assertEqual(headers["Authorization"], "Bearer clave-ficticia")
         self.assertEqual(body, {
             "amount": 1.0, "expiration": 600, "numRef": "7", "concept": "Cobro",
-            "metadata": {"origen": "TamaKodi"}})
+            "metadata": {"origen": "TamaKoDi"}})
         self.assertEqual(self.pey.create_push(100, "5500000000", 10, "", 1, "ACC1"),
                          ("TX2", "001"))
         body = FakePey.seen[-1][3]

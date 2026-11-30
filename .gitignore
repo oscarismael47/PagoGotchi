@@ -11,14 +11,14 @@ wheels/
 
 # Local payment credentials
 .env
-arduino_code/tamacodi_first_test/arduino_secrets.h
+arduino_code/tamakodi_first_test/arduino_secrets.h
 arduino_code/**/arduino_secrets.h
 arduino_code/**/server_secrets.h
 
-# Datos del sitio TamaKodi (cuentas registradas)
+# Datos del sitio TamaKoDi (cuentas registradas)
 sitio_tamakodi/datos/
 
-# Datos del servidor TamaKodi (claves de equipos)
+# Datos del servidor TamaKoDi (claves de equipos)
 servidor_tamakodi/datos/
 
 # Instrucciones locales
@@ -26,3 +26,6 @@ CLAUDE.md
 
 # Documentos de referencia (incluyen datos de terceros)
 CoDi_api/
+
+# Respaldos de la microSD (cobros y telefonos)
+respaldo_sd/
