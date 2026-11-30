@@ -1,5 +1,8 @@
 # Prueba de pantalla: Heltec ESP32 LoRa 32 V4 + TFT ILI9488 SPI
 
+> Codigo de la prueba 4, util para revisar el cableado de la pantalla. La
+> aplicacion actual es [`tamacodi_app`](../tamacodi_app/README.md).
+
 Verifica el cableado de la TFT de 3.5 pulgadas (480 x 320) en la Heltec. Muestra
 un marco, tres barras de color y un contador de segundos. No usa LoRa, Wi-Fi,
 panel tactil ni la microSD.
