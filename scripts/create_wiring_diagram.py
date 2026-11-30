@@ -79,7 +79,7 @@ def pin_y(number):
 
 
 # ------------------------------------------------------------------ Titulo
-text(WIDTH / 2, 50, "TamaCoDi: diagrama de conexiones", 48, bold=True,
+text(WIDTH / 2, 50, "TamaKodi: diagrama de conexiones", 48, bold=True,
      anchor="mm")
 text(WIDTH / 2, 105,
      "Heltec WiFi LoRa 32 V4 + TFT ILI9488 + microSD + teclado matricial",

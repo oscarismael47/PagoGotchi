@@ -280,7 +280,7 @@ void renderHeader(const AppState& state) {
   if (state.screen == Screen::HOME) {
     text("Tama", 12, 17, F_TITLE, C_MINT);
     canvas->setFreeFont(F_TITLE);
-    text("CoDi", 12 + canvas->textWidth("Tama"), 17, F_TITLE, C_TEXT);
+    text("Kodi", 12 + canvas->textWidth("Tama"), 17, F_TITLE, C_TEXT);
   } else {
     text(titleFor(state), 12, 17, F_TITLE, C_TEXT);
   }
@@ -303,7 +303,7 @@ void hintsFor(const AppState& state, Hint (&hints)[4]) {
   switch (state.screen) {
     case Screen::HOME:
       hints[0] = {"1-7", "Abrir"};
-      hints[1] = {"0", "Acariciar a Codi"};
+      hints[1] = {"0", "Acariciar a Tama"};
       break;
     case Screen::QR_AMOUNT:
       hints[0] = {"#", state.kind == PayType::LINK ? "Crear" : "Generar QR"};

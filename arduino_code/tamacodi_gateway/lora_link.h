@@ -1,4 +1,4 @@
-// Enlace LoRa firmado entre TamaCoDi y el gateway.
+// Enlace LoRa firmado entre TamaKodi y el gateway.
 // Este archivo y lora_link.cpp deben ser IDENTICOS en tamacodi_app y en
 // tamacodi_gateway.
 //
@@ -19,12 +19,12 @@ constexpr size_t CONCEPT_SIZE = 41;  // Pey admite 40 caracteres
 constexpr size_t PEY_ID_SIZE = 48;
 
 enum class Msg : uint8_t {
-  PING = 1,   // TamaCoDi -> gateway
+  PING = 1,   // TamaKodi -> gateway
   PONG,       // datos: arranque(4) hora(4) estado(1)
   REQUEST,    // operacion y parametros (PayParams)
   WORKING,    // el gateway esta consultando a Pey
   PART,       // parte de la respuesta
-  GET_PART,   // TamaCoDi pide una parte
+  GET_PART,   // TamaKodi pide una parte
   FAIL        // datos: causa(1) http(2) arranque(4)
 };
 

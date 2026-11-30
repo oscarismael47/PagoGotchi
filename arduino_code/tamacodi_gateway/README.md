@@ -1,7 +1,7 @@
-# Gateway TamaCoDi
+# Gateway TamaKodi
 
-Segunda Heltec ESP32 LoRa 32 V4. Recibe por LoRa las solicitudes de TamaCoDi,
-llama a la API de Pey por Wi-Fi y devuelve la respuesta por LoRa. TamaCoDi no
+Segunda Heltec ESP32 LoRa 32 V4. Recibe por LoRa las solicitudes de TamaKodi,
+llama a la API de Pey por Wi-Fi y devuelve la respuesta por LoRa. TamaKodi no
 usa Wi-Fi ni necesita el token de Pey.
 
 | Operacion | Endpoint de Pey |
@@ -19,7 +19,7 @@ El pago se confirma **consultando** a Pey, sin servidor ni webhooks.
 ## Donde colocarlo
 
 En un punto con Wi-Fi de 2.4 GHz y alimentacion permanente, lo mas alto y
-despejado posible respecto a donde se usara TamaCoDi, siempre con su antena.
+despejado posible respecto a donde se usara TamaKodi, siempre con su antena.
 Solo hace falta conectarlo: no usa pantalla externa, teclado ni microSD. El
 **alcance todavia no se ha medido**; las pruebas se hicieron con las placas
 cercanas.
@@ -56,13 +56,13 @@ Librerias: Heltec ESP32 y `ArduinoJson`.
 ## Pantalla OLED
 
 Estado del Wi-Fi e IP, estado de la radio, ultimo evento y, tras escuchar a
-TamaCoDi, RSSI, SNR y numero de solicitudes.
+TamaKodi, RSSI, SNR y numero de solicitudes.
 
 ## Prueba sin llamar a Pey
 
-Con ambas placas encendidas, abre el Monitor Serie de **TamaCoDi** (115200) en la
+Con ambas placas encendidas, abre el Monitor Serie de **TamaKodi** (115200) en la
 pantalla de inicio y envia `T`. El gateway responde las siete operaciones con
-datos simulados (el pago "llega" en la tercera consulta) y TamaCoDi informa
+datos simulados (el pago "llega" en la tercera consulta) y TamaKodi informa
 `PRUEBA: terminada, 7 de 7 pasos correctos`. En el gateway, `?` muestra su
 estado.
 
@@ -74,14 +74,14 @@ cargarse juntas.
 
 Trama: `'T' 'C' version tipo id(4) parte total datos(0-200) firma(8)`.
 
-| TamaCoDi | Gateway | Significado |
+| TamaKodi | Gateway | Significado |
 |---|---|---|
 | `PING` | `PONG` | Disponibilidad, hora, Wi-Fi y token |
 | `REQUEST` | `WORKING` | Operacion recibida; consultando a Pey |
 | `REQUEST` | `PART 0` o `FAIL` | Resultado |
 | `GET_PART n` | `PART n` | Partes siguientes, de 192 bytes |
 
-El texto de cada respuesta esta descrito junto a `enum class Op`. TamaCoDi
+El texto de cada respuesta esta descrito junto a `enum class Op`. TamaKodi
 dirige los reintentos: 3.5 s por respuesta, hasta 4 veces; mientras Pey responde
 pregunta cada 8 s, con un limite de 45 s. En pruebas cercanas, una consulta
 tardo menos de 1 s, un QR de 520 caracteres 4 s y la conciliacion 8 s, sin
@@ -95,13 +95,13 @@ contar lo que tarda Pey.
 - El contenido **no va cifrado**: montos, telefonos e
   identificadores se pueden escuchar.
 - Repetir una solicitud con el mismo id no llama otra vez a Pey. Si un cobro
-  queda sin respuesta y se vuelve a pedir igual antes de 2 minutos, TamaCoDi usa
+  queda sin respuesta y se vuelve a pedir igual antes de 2 minutos, TamaKodi usa
   el mismo id. Cancelar mientras se genera, en cambio, no detiene al gateway.
 - Cada arranque del gateway tiene un numero propio, asi que no acepta
   solicitudes grabadas antes de reiniciar.
 - El gateway deja al menos 3 s entre cobros nuevos y 1.5 s entre consultas, y no
   imprime el token. Pey puede responder `429` si se agota su limite de llamadas
-  (no documentado); TamaCoDi consulta entonces cada 20 s.
+  (no documentado); TamaKodi consulta entonces cada 20 s.
 - Quien obtenga una de las placas puede extraer la clave de su flash. Cambia la
   clave si se pierde un equipo.
 
@@ -113,7 +113,7 @@ En orden de prioridad:
    de radio (`LORA_FEM_TYPE`); elige la que corresponda a la revision de tus
    placas antes de medir.
 2. Probar el comportamiento con el gateway apagado o sin Wi-Fi.
-3. Atender varios TamaCoDi: hoy se procesa una solicitud a la vez, se guarda la
+3. Atender varios TamaKodi: hoy se procesa una solicitud a la vez, se guarda la
    ultima respuesta y no se ha probado con mas de uno.
 4. Probar el registro de una cuenta bancaria.
 5. Webhooks y un servidor, para avisos inmediatos sin consultar.

@@ -22,7 +22,7 @@ void drawTestScreen() {
   tft.drawRect(0, 0, tft.width(), tft.height(), TFT_WHITE);
 
   tft.setTextColor(TFT_CYAN, TFT_BLACK);
-  tft.drawCentreString("TamaCoDi", tft.width() / 2, 15, 4);
+  tft.drawCentreString("TamaKodi", tft.width() / 2, 15, 4);
   tft.setTextColor(TFT_WHITE, TFT_BLACK);
   tft.drawCentreString("Heltec V4 + ILI9488", tft.width() / 2, 50, 4);
 
