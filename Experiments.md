@@ -120,7 +120,7 @@ La Heltec muestra en la pantalla TFT las teclas y el monto capturados con el tec
 
 **Nota de arquitectura:**
 
-La pantalla TFT y la microSD comparten un bus SPI y se seleccionan mediante pines CS independientes; el transceptor LoRa utiliza otro bus. Esta prueba no utiliza LoRa, Wi-Fi, audio ni panel táctil. El módulo de audio MAX98357A se dejó pendiente: para incorporarlo habrá que usar los GPIO 15 y 16, que requieren soldadura, o un expansor I2C para el teclado.
+La pantalla TFT y la microSD comparten un bus SPI y se seleccionan mediante pines CS independientes; el transceptor LoRa utiliza otro bus. Esta prueba no utiliza LoRa, Wi-Fi, audio ni panel táctil. El módulo de audio MAX98357A se dejó pendiente para la undécima prueba, que mueve las columnas del GPIO 47 y 48 al 15 y 16. Después, el CS de la microSD pasó del GPIO 35 al 21 para apagar el LED de la placa.
 
 El cableado, el diagrama de conexiones, el sketch y las instrucciones de carga están en
 [`arduino_code/tamacodi_heltec_perifericos_test`](./arduino_code/tamacodi_heltec_perifericos_test/README.md).
@@ -299,3 +299,24 @@ IFT-008-2015 para 902–928 MHz pide salto de frecuencia o un ancho mínimo de
 
 Pendiente: conectar las placas con el servidor, la clave por equipo, el registro
 real en Pey y los webhooks.
+
+### Undécima prueba. Audio con el amplificador MAX98357A
+
+**Objetivo:** Dar sonido a TamaKodi con el amplificador I2S MAX98357A y una bocina, sin perder la pantalla, la microSD, el teclado ni la radio LoRa.
+
+**Actividades:**
+1. Soldar los contactos superiores GPIO 15 y 16 y mover a ellos las columnas 2 y 3 del teclado (antes en GPIO 47 y 48).
+2. Conectar el amplificador: LRC en GPIO 33, BCLK en GPIO 47, DIN en GPIO 48, Vin en 5V y GND. La bocina va solo a los bornes del módulo. El CS de la microSD va en GPIO 21 para dejar apagado el LED de la placa.
+3. Cargar `tamacodi_audio_test`, comprobar las 12 teclas y escuchar los sonidos.
+4. Subir el volumen al máximo y confirmar que la placa no se reinicia.
+5. Integrar los sonidos en la aplicación, con ajuste de volumen y silencio.
+6. Comprobar que el audio no corte las animaciones ni empeore el enlace LoRa, y definir la alimentación del amplificador con batería.
+
+**Resultado esperado:**
+
+TamaKodi avisa con sonidos las teclas, el QR listo, el pago confirmado, los errores y los estados de Tama.
+
+**Resultado obtenido (30/11/2026):** el sketch de prueba y la aplicación con sonidos se cargaron en la placa; ambos inician el audio y responden por el puerto serie. En la aplicación se recorrieron los 18 sonidos a volumen 1. Con el audio iniciado, la prueba del enlace LoRa sin llamar a Pey completó 7 de 7 pasos, con las placas cercanas y RSSI de alrededor de -48 dBm. Después se cambiaron los tonos de onda cuadrada por una voz más suave para Tama, generada por código, y se confirmó que el LED de la placa quedó apagado. Un recorrido en modo demo por todas las funciones se completó y se dio por correcto. Quedan por probar las 12 teclas físicas, el volumen máximo de forma sostenida, el alcance LoRa y la alimentación con batería.
+
+El cableado y las instrucciones están en
+[`arduino_code/tamacodi_audio_test`](./arduino_code/tamacodi_audio_test/README.md).

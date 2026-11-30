@@ -36,12 +36,15 @@ struct Summary {
   uint32_t phonePaid;
   uint32_t linkPaid;
   uint32_t xp;
+  uint16_t weekCount;  // cobros pagados en la semana (lunes a domingo)
+  uint16_t weekGoal;   // meta de esta semana, segun las anteriores
+  bool goalRaised;     // la semana pasada hizo subir la meta
 };
 
 struct Settings {
   bool demo;
-  uint32_t goalCents;
   uint8_t validMinutes;  // vigencia de los cobros QR y por telefono
+  uint8_t volume;        // 0 (silencio) a AUDIO_MAX_LEVEL
 };
 
 // Los cobros de demostracion usan un archivo aparte y no se mezclan con los
@@ -75,3 +78,4 @@ void settingsSave(const Settings& settings);
 const char* payStatusName(PayStatus status);
 const char* payTypeName(PayType type);
 uint32_t nowEpoch();  // 0 si no hay hora
+int32_t weekNow();    // numero de semana local; -1 si no hay hora

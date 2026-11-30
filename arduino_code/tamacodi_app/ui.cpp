@@ -169,9 +169,9 @@ String clockText(uint32_t seconds) {
 }
 
 float goalRatio(const AppState& state) {
-  return state.settings.goalCents
-             ? static_cast<float>(state.summary.todayCents) /
-                   state.settings.goalCents
+  return state.summary.weekGoal
+             ? static_cast<float>(state.summary.weekCount) /
+                   state.summary.weekGoal
              : 0;
 }
 
@@ -193,7 +193,6 @@ uint16_t accentFor(Screen s) {
     case Screen::REPORTS:
       return C_ORANGE;
     case Screen::SETTINGS:
-    case Screen::GOAL:
     case Screen::INFO:
       return C_PINK;
     default:
@@ -227,8 +226,6 @@ String titleFor(const AppState& state) {
       return "Reportes " + String(state.page + 1) + "/" + String(REPORT_PAGES);
     case Screen::SETTINGS:
       return "Ajustes";
-    case Screen::GOAL:
-      return "Meta del dia";
     case Screen::INFO:
       return "Informacion";
     default:
@@ -371,10 +368,6 @@ void hintsFor(const AppState& state, Hint (&hints)[4]) {
       hints[n] = {"*", "Volver"};
       break;
     }
-    case Screen::GOAL:
-      hints[0] = {"#", "Guardar"};
-      hints[1] = {"*", "Borrar / volver"};
-      break;
     case Screen::REPORTS:
       hints[0] = {"#", "Siguiente"};
       hints[1] = {"*", "Volver"};
@@ -617,7 +610,6 @@ void renderAmountEntry(const AppState& state) {
   const char* label = qr && state.kind == PayType::LINK ? "#  Crear enlace"
                       : qr && !state.amount            ? "#  Monto libre"
                       : qr                             ? "#  Generar QR"
-                      : state.screen == Screen::GOAL   ? "#  Guardar meta"
                                                        : "#  Siguiente";
   // Un QR admite monto libre: lo escribe quien paga.
   const bool enabled =
@@ -658,12 +650,6 @@ void renderEntryScreen(const AppState& state) {
            MC_DATUM);
       renderAmountEntry(state);
       break;
-    case Screen::GOAL:
-      text("Cuanto quieres vender?", MID_X, 62, F_BOLD, C_MUTED, MC_DATUM);
-      tiny("Actual: " + uiMoney(state.settings.goalCents), MID_X, 172, C_TEXT,
-           MC_DATUM);
-      renderAmountEntry(state);
-      break;
     default:
       text("Numero a 10 digitos", MID_X, 66, F_BOLD, C_MUTED, MC_DATUM);
       renderPhoneEntry(state);
@@ -699,12 +685,12 @@ void renderSuccess(const AppState& state) {
   if (state.settings.demo) note = "Cobro de demostracion";
   tiny(note, MID_X, 186,
        state.lastConfirmed && !state.settings.demo ? C_MINT : C_GOLD, MC_DATUM);
-  tiny("Meta de hoy", CONTENT_X + 18, 220, C_MUTED);
+  tiny("Meta de la semana", CONTENT_X + 18, 220, C_MUTED);
   tiny(String(static_cast<int>(goalRatio(state) * 100)) + "%",
        CONTENT_X + CONTENT_W - 18, 220, C_TEXT, MR_DATUM);
   bar(CONTENT_X + 18, 234, CONTENT_W - 36, 18, goalRatio(state), C_MINT);
-  tiny(uiMoney(state.summary.todayCents) + " de " +
-           uiMoney(state.settings.goalCents),
+  tiny(String(state.summary.weekCount) + " de " +
+           String(state.summary.weekGoal) + " cobros",
        MID_X, 270, C_MUTED, MC_DATUM);
 }
 
@@ -885,16 +871,13 @@ void renderReports(const AppState& state) {
     tiny(String(summary.todayCount) + " cobros    promedio " +
              uiMoney(average),
          MID_X, 144, C_TEXT, MC_DATUM);
-    tiny("Meta " + uiMoney(state.settings.goalCents), CONTENT_X + 18, 182,
-         C_MUTED);
-    tiny(String(static_cast<int>(goalRatio(state) * 100)) + "%",
+    tiny("Meta semanal", CONTENT_X + 18, 182, C_MUTED);
+    tiny(String(summary.weekCount) + " de " + String(summary.weekGoal),
          CONTENT_X + CONTENT_W - 18, 182, C_TEXT, MR_DATUM);
     bar(CONTENT_X + 18, 196, CONTENT_W - 36, 22, goalRatio(state), C_MINT);
-    const bool reached = summary.todayCents >= state.settings.goalCents;
-    text(reached ? "Meta cumplida!"
-                 : "Faltan " + uiMoney(state.settings.goalCents -
-                                       summary.todayCents),
-         MID_X, 250, F_BOLD, reached ? C_MINT : C_ORANGE, MC_DATUM);
+    text(goalText(summary), MID_X, 246, F_BOLD,
+         goalMet(summary) ? C_MINT : C_ORANGE, MC_DATUM);
+    tiny("La propongo cada lunes", MID_X, 274, C_MUTED, MC_DATUM);
     return;
   }
   text("Total cobrado", MID_X, 64, F_BOLD, C_MUTED, MC_DATUM);
@@ -922,21 +905,23 @@ void renderReports(const AppState& state) {
 }
 
 void renderSettings(const AppState& state) {
-  const char* labels[] = {"Modo demo",       "Meta del dia",
-                          "Probar gateway",  "Revisar microSD",
-                          "Informacion",     "Borrar datos demo",
-                          "Vigencia cobros"};
+  const char* labels[] = {"Modo demo",         "Probar gateway",
+                          "Revisar microSD",   "Informacion",
+                          "Borrar datos demo", "Vigencia cobros",
+                          "Volumen"};
   const String values[] = {
       state.settings.demo ? "SI" : "NO",
-      uiMoney(state.settings.goalCents),
       linkText(),
       storageReady() ? "OK" : "No hay",
       ">",
-      state.confirm == Confirm::CLEAR_DEMO ? "6 = Si" : "",
-      String(state.settings.validMinutes) + " min"};
+      state.confirm == Confirm::CLEAR_DEMO ? "5 = Si" : "",
+      String(state.settings.validMinutes) + " min",
+      state.settings.volume ? String(state.settings.volume) + " de " +
+                                  String(AUDIO_MAX_LEVEL)
+                            : String("Silencio")};
   for (int i = 0; i < SETTINGS_ROWS; ++i) {
     const int16_t y = CONTENT_Y + i * 36;
-    const bool asking = i == 5 && state.confirm == Confirm::CLEAR_DEMO;
+    const bool asking = i == 4 && state.confirm == Confirm::CLEAR_DEMO;
     card(CONTENT_X, y, CONTENT_W, 33, C_PANEL, asking ? C_CORAL : C_EDGE);
     canvas->fillCircle(CONTENT_X + 18, y + 16, 11, C_PINK);
     text(String(i + 1), CONTENT_X + 18, y + 16, F_BOLD, C_DARK, MC_DATUM);
@@ -999,7 +984,6 @@ void renderContent(const AppState& state) {
     case Screen::QR_AMOUNT:
     case Screen::PHONE_NUMBER:
     case Screen::PHONE_AMOUNT:
-    case Screen::GOAL:
       renderEntryScreen(state);
       break;
     case Screen::QR_WAIT:

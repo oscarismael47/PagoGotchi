@@ -195,6 +195,8 @@ void setup() {
   delay(500);
   Serial.println("Iniciando prueba de perifericos...");
 
+  pinMode(BOARD_LED_PIN, OUTPUT);
+  digitalWrite(BOARD_LED_PIN, LOW);  // LED de la placa apagado
   pinMode(Vext, OUTPUT);
   digitalWrite(Vext, LOW);  // habilita los pines Ve (3.3 V)
   // La tarjeta debe ignorar el bus mientras se inicia la pantalla.

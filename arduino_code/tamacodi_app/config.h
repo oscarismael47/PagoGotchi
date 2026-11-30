@@ -5,14 +5,24 @@
 
 #include <Arduino.h>
 
-constexpr uint8_t SD_CS_PIN = 35;
+constexpr uint8_t SD_CS_PIN = 21;  // reset de la OLED, que no se usa aqui
+constexpr uint8_t BOARD_LED_PIN = 35;  // LED de la placa: se deja apagado
 constexpr uint32_t SD_FREQUENCY = 4000000;
 constexpr uint8_t KEYPAD_ROW_PINS[4] = {44, 43, 34, 3};
-constexpr uint8_t KEYPAD_COL_PINS[3] = {4, 47, 48};
+constexpr uint8_t KEYPAD_COL_PINS[3] = {4, 15, 16};  // 15 y 16 van soldados
+// Amplificador MAX98357A (I2S).
+constexpr int8_t AUDIO_LRC_PIN = 33;
+constexpr int8_t AUDIO_BCLK_PIN = 47;
+constexpr int8_t AUDIO_DIN_PIN = 48;
+constexpr uint8_t AUDIO_MAX_LEVEL = 5;
+constexpr uint8_t DEFAULT_VOLUME = 1;  // 0 = silencio
 
 constexpr uint32_t MAX_AMOUNT_CENTS = 99999999;
-constexpr uint32_t DEFAULT_GOAL_CENTS = 50000;
 constexpr uint8_t PHONE_DIGITS = 10;
+
+// Meta semanal de cobros pagados; Tama la propone segun el historial.
+constexpr uint16_t FIRST_WEEKLY_GOAL = 3;
+constexpr uint16_t MAX_WEEKLY_GOAL = 999;
 
 // Vigencia de los cobros (Pey exige al menos 6 minutos).
 constexpr uint8_t DEFAULT_VALID_MINUTES = 10;
