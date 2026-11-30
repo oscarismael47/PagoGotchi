@@ -47,16 +47,16 @@ equipos pueden compartir una cuenta.
 
 ## Cobros y pagos simulados
 
-| Tipo | Qué ocurre | El cliente paga solo en |
+| Tipo | Qué ocurre | El cliente paga en |
 |---|---|---|
 | Código QR | La respuesta (520 bytes) llega en tres partes y se muestra el QR | 85 % de los casos, en 4 a 14 s |
 | Por teléfono | Se envía la solicitud a un celular ficticio y se espera la aprobación | 75 %, en 6 a 25 s |
 | Enlace de pago | Llega el enlace y se muestra como QR | 70 %, en 8 a 30 s |
 
-Para cobrar a mano, elige un TamaKodi, el **tipo**, el monto y pulsa **Cobrar**.
-Con **Simular pago** el cliente paga en ese momento. Si desmarcas **El cliente
-paga solo**, solo se paga con ese botón y el equipo espera hasta 5 minutos; con
-la opción marcada espera 90 segundos. Los tiempos son de la simulación.
+Los cobros y pagos ocurren solos: la página sirve para **observar** la red. El
+equipo espera el pago 90 segundos (tiempo de la simulación). **Cobros
+automáticos** detiene o reanuda la creación de cobros y **Actividad** cambia su
+frecuencia.
 
 El **enlace de pago** solo funciona en equipos de la cuenta principal
 (`CTA-DEMO01`, el titular del token), porque Pey no permite indicar la cuenta que
@@ -70,13 +70,13 @@ ficticios: el servidor guarda los últimos cuatro dígitos.
 ## Recorrido sugerido para mostrarlo
 
 1. En **Red**, pulsa **Ciudad** para ver toda la red y luego **Centro**.
-2. Busca `TK-0001`, pulsa **Cobrar** y observa la ruta y el QR; págalo con
-   **Simular pago**. Repite por teléfono y con enlace.
-3. Apaga un gateway cercano y revisa cómo cambia la ruta.
-4. Busca `TK-0006` (sin cuenta): el servidor rechaza su cobro.
-5. En **Cuentas**, registra una cuenta con la CLABE de ejemplo y apruébala.
-6. En **Equipos**, enlázala con `TK-0006` y vuelve a cobrar.
-7. En **Cobros**, comprueba el total de la red.
+2. Toca un TamaKodi que esté cobrando y observa el tipo de cobro, la ruta, la
+   respuesta y el pago. Baja la **Velocidad** o pulsa **Pausar** para explicarlo.
+3. Apaga un gateway cercano y revisa cómo cambian las rutas.
+4. En **Cuentas**, registra una cuenta con la CLABE de ejemplo y apruébala.
+5. En **Equipos**, enlázala con `TK-0006`, que empieza sin cuenta y por eso se
+   rechazan sus cobros.
+6. En **Cobros**, comprueba el total de la red.
 
 ## Cómo funciona la red simulada
 

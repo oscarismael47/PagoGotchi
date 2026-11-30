@@ -317,43 +317,13 @@
         ? `${formatMoney(node.charge.cents)} · ${KINDS[node.charge.kind]}` : '—'));
       field('Paquetes', () =>
         `${node.counters.sent} enviados · ${node.counters.received} recibidos`);
-      const center = button('Centrar', () => map.centerOn(node));
-
-      const amount = el('input', {
-        type: 'number', min: '0.01', max: '999999.99', step: '0.01', value: '125.00',
-      });
-      const kind = el('select', {}, ...Object.entries(KINDS).map(
-        ([value, title]) => el('option', { value }, title)));
-      const phone = el('input', {
-        type: 'tel', inputMode: 'numeric', maxLength: 10, value: sim.samplePhone(),
-      });
-      const phoneLabel = el('label', { hidden: true }, 'Teléfono ficticio ', phone);
-      const linkNote = el('p', { className: 'note', hidden: true },
-        'Pey no permite elegir la cuenta en un enlace de pago: solo puede ' +
-        'cobrar con enlace la cuenta principal.');
-      const charge = button('Cobrar', () => {
-        const cents = Math.round(Number(amount.value) * 100);
-        if (!(cents > 0 && cents <= 99999999)) {
-          showMessage('Escribe un monto entre $0.01 y $999,999.99.');
-        } else if (kind.value === 'TEL' && !/^[0-9]{10}$/.test(phone.value)) {
-          showMessage('El teléfono debe tener 10 dígitos.');
-        } else {
-          sim.charge(node.id, cents, kind.value, phone.value);
-        }
-      }, '');
-      const pay = button('Simular pago', () => sim.payNow(node.id), '');
       const qr = el('canvas');
       const qrText = el('small');
       const qrBox = el('div', { className: 'qr', hidden: true }, qr, qrText);
       const sent = el('p', { className: 'note', hidden: true });
       panel.update = () => {
-        const busy = node.state === 'requesting' || node.state === 'waiting';
         const waiting = node.state === 'waiting';
         const byPhone = waiting && node.charge.kind === 'TEL';
-        charge.disabled = busy;
-        pay.disabled = !waiting;
-        phoneLabel.hidden = kind.value !== 'TEL';
-        linkNote.hidden = kind.value !== 'ENLACE' || node.canLink;
         qrBox.hidden = !waiting || byPhone;
         sent.hidden = !byPhone;
         if (byPhone) {
@@ -366,12 +336,8 @@
             ? 'QR simulado' : 'Enlace de pago simulado'} · ${node.charge.id}`;
         }
       };
-      content.push(list,
-        el('div', { className: 'row' },
-          el('label', {}, 'Tipo de cobro ', kind),
-          el('label', {}, 'Monto ($) ', amount), phoneLabel),
-        linkNote,
-        el('div', { className: 'row' }, charge, pay, center), sent, qrBox);
+      content.push(list, el('div', { className: 'row' },
+        button('Centrar', () => map.centerOn(node))), sent, qrBox);
       panel.entries = () => node.log;
     } else if (node?.type === 'server') {
       content.push(el('h3', {}, node.name));
@@ -496,7 +462,6 @@
     $('#play').textContent = running ? 'Pausar' : 'Continuar';
   };
   $('#auto').onchange = (event) => { sim.options.autoCharges = event.target.checked; };
-  $('#autopay').onchange = (event) => { sim.options.autoPay = event.target.checked; };
   for (const [slider, option] of [['range', 'range'], ['handheld', 'handheldRange']]) {
     $(`#${slider}`).oninput = (event) => {
       const km = Number(event.target.value);
@@ -587,7 +552,7 @@
 
   // El navegador puede conservar las opciones al recargar la pagina.
   function applyControls() {
-    for (const id of ['auto', 'autopay', 'loss', 'bandwidth', 'channels', 'activity']) {
+    for (const id of ['auto', 'loss', 'bandwidth', 'channels', 'activity']) {
       const control = $(`#${id}`);
       control.dispatchEvent(new Event(control.type === 'range' ? 'input' : 'change'));
     }

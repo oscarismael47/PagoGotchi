@@ -449,13 +449,16 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def reply(self, status: HTTPStatus, body: bytes, content_type: str) -> None:
-        self.send_response(status)
-        self.send_header("Content-Type", f"{content_type}; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+        except ConnectionError:
+            pass  # se cerro o recargo la pagina antes de recibir la respuesta
 
     def reply_json(self, data: dict, status: HTTPStatus = HTTPStatus.OK) -> None:
         self.reply(status, json.dumps(data).encode(), "application/json")

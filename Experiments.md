@@ -275,7 +275,7 @@ Todo es simulado: no llama a Pey ni usa las placas.
   consultar y cada antena se puede apagar.
 
 - Se simulan los tres cobros (QR, por teléfono y enlace de pago) y sus pagos,
-  automáticos o con un botón. El enlace solo cobra a la cuenta principal, porque
+  automáticos. El enlace solo cobra a la cuenta principal, porque
   Pey no permite indicar la cuenta que lo recibe.
 
 Resultados del modelo (alcance supuesto de 1.5 km hacia un TamaKodi y 3 km entre

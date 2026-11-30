@@ -144,7 +144,6 @@ aside, .card { padding: 12px; border: 1px solid var(--edge); border-radius: 12px
 #panel dt { color: var(--muted); }
 #panel dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
-.row input { width: 110px; }
 .qr { display: grid; justify-items: center; gap: 4px; }
 .qr canvas { width: 160px; height: 160px; padding: 8px; background: #fff; border-radius: 8px; }
 .log {

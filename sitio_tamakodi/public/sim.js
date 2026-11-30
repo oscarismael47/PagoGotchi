@@ -36,7 +36,6 @@
   const REQUEST_TIMEOUT_MS = 12000;
   const MAX_ATTEMPTS = 4;
   const WAIT_MS = 90000;           // espera del pago, acortada
-  const MANUAL_WAIT_MS = 300000;   // cuando el pago lo decides tu
   const QUERY_EVERY_MS = 25000;
   const RESULT_SHOWN_MS = 8000;
   const INTERNET_MS = 150;
@@ -200,7 +199,7 @@
       this.options = {
         // Supuestos: entre antenas altas y hasta un TamaKodi en la mano.
         range: 3000, handheldRange: 1500, loss: 0.03, maxHops: 4,
-        autoCharges: true, autoPay: true, activity: 'normal', channels: 8,
+        autoCharges: true, activity: 'normal', channels: 8,
         bandwidth: 500000,
         ...options,
       };
@@ -564,7 +563,7 @@
       return `477000${String(Math.floor(this.random() * 10000)).padStart(4, '0')}`;
     }
 
-    charge(id, cents, kind = 'QR', phone = '') {
+    charge(id, cents, kind = 'QR') {
       const device = this.nodes.get(id);
       if (!device || device.type !== 'device' ||
           device.state === 'requesting' || device.state === 'waiting') return false;
@@ -576,7 +575,7 @@
         parts: new Set(), total: 0, id: null, started: this.time,
         lastProgress: this.time,
         channel: Math.floor(this.random() * this.options.channels),
-        kind, phone: kind === 'TEL' ? phone || this.samplePhone() : '',
+        kind, phone: kind === 'TEL' ? this.samplePhone() : '',
       };
       this.stats.kinds[kind]++;
       this.stats.requested++;
@@ -644,24 +643,15 @@
       device.state = 'waiting';
       device.message = operation.showing;
       charge.nextQuery = this.time + QUERY_EVERY_MS;
-      charge.expires = this.time +
-        (this.options.autoPay ? WAIT_MS : MANUAL_WAIT_MS);
+      charge.expires = this.time + WAIT_MS;
       this.stats.delivered++;
       this.stats.deliveryMs += this.time - charge.started;
       this.note(device, `${operation.ready} en ` +
         `${((this.time - charge.started) / 1000).toFixed(1)} s`);
-      if (this.options.autoPay && this.random() < operation.chance) {
+      if (this.random() < operation.chance) {
         this.after(this.between(...operation.delay),
           () => this.customerPays(device.id, charge));
       }
-    }
-
-    // El cliente paga en este momento (boton de la pagina).
-    payNow(id) {
-      const device = this.nodes.get(id);
-      if (!device || device.state !== 'waiting') return false;
-      this.customerPays(id, device.charge);
-      return true;
     }
 
     updateDevice(device) {
