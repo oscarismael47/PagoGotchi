@@ -259,3 +259,43 @@ Cada TamaKodi recibe los pagos en su propia cuenta y recibe el aviso de pago a t
 **Nota de arquitectura:**
 
 Los gateways pertenecen al responsable del proyecto. Con las dos placas Heltec actuales se pueden realizar las actividades 1 a 6; el repetidor y las pruebas con varios equipos necesitan más placas. El registro de una cuenta puede tardar hasta 5 días hábiles. El enlace de pago de Pey no permite indicar la cuenta que recibe. Antes de registrar cuentas de terceros hay que confirmar con Pey que sus condiciones lo permiten.
+
+**Continuación: sitio de administración y simulador de la red**
+
+Primer avance de esta prueba, en [`sitio_tamakodi`](sitio_tamakodi/README.md).
+Todo es simulado: no llama a Pey ni usa las placas.
+
+- Un servidor propio guarda cuentas, equipos y cobros.
+- El administrador registra cuentas bancarias, cada una con un ID, y las enlaza
+  con un TamaKodi, que se identifica con su ID de equipo.
+- Un mapa navegable de León, Guanajuato (22 × 17 km, calles de OpenStreetMap)
+  muestra de 100 a 1500 TamaKodi, 55 repetidores, 27 gateways y 6 servidores de
+  zona. Los equipos aparecen solo mientras cobran y cada tipo de nodo se puede
+  ocultar. Cada nodo se puede
+  consultar y cada antena se puede apagar.
+
+- Se simulan los tres cobros (QR, por teléfono y enlace de pago) y sus pagos,
+  automáticos o con un botón. El enlace solo cobra a la cuenta principal, porque
+  Pey no permite indicar la cuenta que lo recibe.
+
+Resultados del modelo (alcance supuesto de 1.5 km hacia un TamaKodi y 3 km entre
+antenas, un cobro por equipo cada 7 minutos, 8 canales):
+
+| Equipos y radio | Cobros entregados | Tiempo medio de entrega |
+|---|---|---|
+| 600, 500 kHz | 98 % | 11 s |
+| 1000, 500 kHz | 95 % | 11 s |
+| 1500, 500 kHz | 92 % | 13 s |
+| 600, 125 kHz | 81 % | 20 s |
+
+El límite principal son los gateways, que no escuchan mientras transmiten. Estas
+cifras dependen del modelo y falta compararlas con mediciones reales. Las fuentes
+sobre alcance están en el
+[README del sitio](sitio_tamakodi/README.md#alcance-de-lora).
+
+**Por revisar:** el firmware usa un solo canal de 125 kHz y la norma mexicana
+IFT-008-2015 para 902–928 MHz pide salto de frecuencia o un ancho mínimo de
+500 kHz para equipos de espectro disperso.
+
+Pendiente: conectar las placas con el servidor, la clave por equipo, el registro
+real en Pey y los webhooks.

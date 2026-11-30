@@ -132,6 +132,17 @@ En orden de prioridad:
 4. Comprobante del pago (clave de rastreo y banco) y un QR fijo guardado en la
    microSD como respaldo cuando el gateway no responda.
 
+## Sitio y simulador de la red
+
+[`sitio_tamakodi`](sitio_tamakodi/README.md) es una **simulación** de cómo
+crecería TamaKodi: un panel para registrar cuentas bancarias y enlazarlas con
+cada equipo, y un mapa navegable de León con cientos de TamaKodi,
+repetidores, gateways y servidores.
+
+```powershell
+py sitio_tamakodi/servidor.py
+```
+
 ## Pruebas del proyecto
 
 El desarrollo avanza por pruebas. El plan y los resultados de cada una están en

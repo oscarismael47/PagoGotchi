@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TamaKodi | Red y cuentas</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/estilos.css">
+</head>
+<body>
+  <header>
+    <div class="brand"><span>Tama</span>Kodi</div>
+    <nav aria-label="Secciones">
+      <a href="#red" data-tab="red">Red</a>
+      <a href="#cuentas" data-tab="cuentas">Cuentas</a>
+      <a href="#equipos" data-tab="equipos">Equipos</a>
+      <a href="#cobros" data-tab="cobros">Cobros</a>
+    </nav>
+    <span class="tag">Simulación · no usa Pey ni mueve dinero</span>
+  </header>
+
+  <p id="message" role="status" hidden></p>
+
+  <main>
+    <section data-view="red">
+      <div class="controls">
+        <button id="play" type="button">Pausar</button>
+        <label>Velocidad
+          <select id="speed">
+            <option value="0.5">0.5×</option>
+            <option value="1">1×</option>
+            <option value="2" selected>2×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+        <label>TamaKodi simulados
+          <select id="population">
+            <option value="100">100</option>
+            <option value="300">300</option>
+            <option value="600" selected>600</option>
+            <option value="1000">1000</option>
+            <option value="1500">1500</option>
+          </select>
+        </label>
+        <label>Actividad
+          <select id="activity">
+            <option value="baja">Baja</option>
+            <option value="normal" selected>Normal</option>
+            <option value="alta">Alta</option>
+          </select>
+        </label>
+        <label><input id="auto" type="checkbox" checked> Cobros automáticos</label>
+        <label><input id="autopay" type="checkbox" checked> El cliente paga solo</label>
+        <label><input id="coverage" type="checkbox" checked> Cobertura</label>
+        <details>
+          <summary>Radio</summary>
+          <div class="radio">
+            <label>Ancho de banda
+              <select id="bandwidth">
+                <option value="500000" selected>500 kHz (propuesta)</option>
+                <option value="125000">125 kHz (placas hoy)</option>
+              </select>
+            </label>
+            <label>Canales
+              <select id="channels">
+                <option value="1">1</option>
+                <option value="8" selected>8</option>
+              </select>
+            </label>
+            <label>Alcance al TamaKodi <output id="handheld-value">1.5 km</output>
+              <input id="handheld" type="range" min="0.3" max="5" step="0.1" value="1.5">
+            </label>
+            <label>Entre antenas <output id="range-value">3.0 km</output>
+              <input id="range" type="range" min="1" max="10" step="0.1" value="3">
+            </label>
+            <label>Pérdida <output id="loss-value">3%</output>
+              <input id="loss" type="range" min="0" max="30" step="1" value="3">
+            </label>
+          </div>
+        </details>
+      </div>
+      <fieldset class="layers">
+        <legend>Mostrar</legend>
+        <label><input type="checkbox" data-layer="device" checked>
+          <canvas data-icon="device" aria-hidden="true"></canvas>TamaKodi</label>
+        <label><input type="checkbox" data-layer="repeater" checked>
+          <canvas data-icon="repeater" aria-hidden="true"></canvas>Repetidores</label>
+        <label><input type="checkbox" data-layer="gateway" checked>
+          <canvas data-icon="gateway" aria-hidden="true"></canvas>Gateways</label>
+        <label><input type="checkbox" data-layer="server" checked>
+          <canvas data-icon="server" aria-hidden="true"></canvas>Servidores</label>
+      </fieldset>
+      <dl class="stats" id="stats"></dl>
+      <div class="network">
+        <div class="map">
+          <div class="stage">
+            <canvas id="map" tabindex="0"
+              aria-label="Mapa de la red. Flechas para moverte, + y - para acercar; usa el buscador para elegir un nodo."></canvas>
+            <div class="zoom">
+              <button type="button" id="zoom-in" aria-label="Acercar">+</button>
+              <button type="button" id="zoom-out" aria-label="Alejar">−</button>
+              <button type="button" id="zoom-home">Centro</button>
+              <button type="button" id="zoom-all">Ciudad</button>
+            </div>
+          </div>
+          <ul class="legend">
+            <li>Arrastra para moverte y usa la rueda para acercar</li>
+            <li>Los TamaKodi aparecen solo mientras cobran</li>
+            <li><i class="dot mint"></i>Solicitud / cobrando</li>
+            <li><i class="dot blue"></i>Respuesta (QR, solicitud o enlace)</li>
+            <li><i class="dot yellow"></i>Pago</li>
+            <li><i class="dot purple"></i>Consulta o confirmación</li>
+            <li><i class="dot red"></i>Rechazo o choque ✕</li>
+            <li>Mapa de León, Gto. ©
+              <a href="https://www.openstreetmap.org/copyright" target="_blank"
+                rel="noopener">colaboradores de OpenStreetMap</a></li>
+          </ul>
+        </div>
+        <aside>
+          <label class="picker">Buscar nodo (ID o nombre)
+            <input id="picker" list="node-list" autocomplete="off" placeholder="TK-0001, GW-01, SRV-1…">
+            <datalist id="node-list"></datalist>
+          </label>
+          <div id="panel"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section data-view="cuentas" hidden>
+      <h1>Cuentas bancarias</h1>
+      <p class="note">Cada cuenta recibe un ID propio. En esta simulación apruebas
+        o rechazas la cuenta; en Pey real la revisión puede tardar hasta 5 días hábiles.
+        Usa solo cuentas de ejemplo.</p>
+      <form id="account-form" class="card">
+        <label>Nombre del negocio <input name="alias" required maxlength="255"></label>
+        <label>Titular <input name="name" required maxlength="255" autocomplete="off"></label>
+        <label>CLABE (18 dígitos)
+          <input name="clabe" required inputmode="numeric" maxlength="22" autocomplete="off">
+        </label>
+        <label>Tipo
+          <select name="entity">
+            <option value="PERSON">Persona física</option>
+            <option value="BUSINESS">Empresa</option>
+          </select>
+        </label>
+        <label>RFC (opcional) <input name="taxId" maxlength="13" autocomplete="off"></label>
+        <div class="actions">
+          <button type="button" id="sample-clabe" class="secondary">Usar CLABE de ejemplo</button>
+          <button type="submit">Registrar cuenta</button>
+        </div>
+      </form>
+      <div class="search">
+        <input id="account-search" type="search" placeholder="Buscar cuenta por ID o negocio">
+        <span id="account-count"></span>
+      </div>
+      <div class="table"><table>
+        <thead><tr><th>ID de cuenta</th><th>Negocio</th><th>CLABE</th><th>Estado</th>
+          <th>TamaKodi enlazados</th><th>Acciones</th></tr></thead>
+        <tbody id="accounts"></tbody>
+      </table></div>
+    </section>
+
+    <section data-view="equipos" hidden>
+      <h1>Equipos TamaKodi</h1>
+      <p class="note">Cada equipo se identifica con su ID. El servidor busca la cuenta
+        enlazada y rechaza a los equipos sin cuenta activa.</p>
+      <form id="device-form" class="card">
+        <label>Nombre corto <input name="name" required maxlength="20"></label>
+        <label>ID (vacío para generarlo) <input name="id" maxlength="24" placeholder="TK-A1B2C3"></label>
+        <div class="actions"><button type="submit">Agregar TamaKodi</button></div>
+      </form>
+      <div class="search">
+        <input id="device-search" type="search" placeholder="Buscar equipo por ID, nombre o cuenta">
+        <span id="device-count"></span>
+      </div>
+      <div class="table"><table>
+        <thead><tr><th>ID del equipo</th><th>Nombre</th><th>Cuenta enlazada</th>
+          <th>Acciones</th></tr></thead>
+        <tbody id="devices"></tbody>
+      </table></div>
+    </section>
+
+    <section data-view="cobros" hidden>
+      <h1>Cobros por cuenta</h1>
+      <div id="totals" class="totals"></div>
+      <h2>Últimos cobros</h2>
+      <div class="table"><table>
+        <thead><tr><th>Hora</th><th>Cobro</th><th>Tipo</th><th>TamaKodi</th><th>Cuenta</th>
+          <th>Monto</th><th>Estado</th><th>Gateway</th><th>Repetidos</th></tr></thead>
+        <tbody id="charges"></tbody>
+      </table></div>
+    </section>
+  </main>
+
+  <script src="/sim.js"></script>
+  <script src="/mapa.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
