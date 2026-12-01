@@ -138,6 +138,7 @@ a mano; el modo demo lleva el suyo.
 
 | Momento | Animacion |
 |---|---|
+| Al encender | Cae, se come una moneda, mira caer el nombre y saluda, siempre con la forma oficial (la del nivel 3) sea cual sea el nivel; abajo, una barra marca los pasos (unos 4 s) |
 | En reposo | Se balancea |
 | Con hambre, en el inicio | Piensa en monedas y le ruge la panza |
 | Escribir un monto | Con una calculadora |
@@ -158,7 +159,7 @@ Al encender o cambiar de tarjeta o de modo, la forma cambia sin animacion.
 
 ## Animaciones en la microSD
 
-Estan en `/pagogotchi/mascota/` (149 archivos, unos 18 MB). Se generan y se
+Estan en `/pagogotchi/mascota/` (150 archivos, unos 24 MB). Se generan y se
 copian por USB, con el equipo en el inicio y el Monitor Serie cerrado:
 
 ```powershell
@@ -260,6 +261,7 @@ las pruebas.
 | `ui.cpp` | Dibujo de las pantallas en un lienzo en PSRAM |
 | `pet.cpp` | Reacciones de Gotchi y la mascota dibujada de respaldo |
 | `clips.cpp` | Animaciones de Gotchi leidas de la microSD |
+| `splash.cpp` | Pantalla de arranque; el nombre sale de `scripts/mascota/titulo.py` |
 | `transfer.cpp` | Recepcion de esas animaciones por USB |
 | `blit.cpp` | Envio rapido a la TFT |
 | `charges.cpp` | Cobros, consultas, conciliacion y modo demo |

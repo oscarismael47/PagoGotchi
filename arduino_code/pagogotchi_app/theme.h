@@ -9,6 +9,7 @@ constexpr uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) {
 }
 
 constexpr uint16_t C_BG = rgb(10, 14, 34);
+constexpr uint16_t C_SPLASH = rgb(12, 17, 44);  // pantalla de arranque
 constexpr uint16_t C_PANEL = rgb(22, 29, 63);
 constexpr uint16_t C_PANEL_HI = rgb(34, 44, 92);
 constexpr uint16_t C_EDGE = rgb(54, 66, 134);

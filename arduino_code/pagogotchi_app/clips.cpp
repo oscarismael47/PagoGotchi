@@ -19,9 +19,10 @@ constexpr uint32_t RETRY_MS = 10000;  // tras un archivo que no se pudo leer
 const char* const FILE_NAMES[] = {
     "reposo", "sueno",    "caricia", "cobro",    "evolucion",
     "monto",  "telefono", "leyendo", "reportes", "ajustes",
-    "qr",     "buscando", "hambre",  "error",    "sinpago"};
+    "qr",     "buscando", "hambre",  "error",    "sinpago",
+    "hola"};
 constexpr uint8_t CLIP_COUNT = sizeof(FILE_NAMES) / sizeof(FILE_NAMES[0]);
-static_assert(CLIP_COUNT == static_cast<uint8_t>(Clip::UNPAID) + 1,
+static_assert(CLIP_COUNT == static_cast<uint8_t>(Clip::HELLO) + 1,
               "Falta el nombre de una animacion.");
 
 struct __attribute__((packed)) Header {
@@ -190,6 +191,12 @@ uint32_t clipsEvolve(uint8_t from) {
   stepIndex = 0;
   stepStart = millis();
   return reveal;
+}
+
+bool clipsDrawFrame(TFT_eSprite& sprite, uint8_t wanted, Clip clip,
+                    uint16_t frame) {
+  if (!open(wanted, clip)) return false;
+  return show(sprite, min<uint16_t>(frame, header.frames - 1));
 }
 
 bool clipsDraw(TFT_eSprite& sprite, uint32_t now, Clip base) {

@@ -25,7 +25,9 @@ enum class Clip : uint8_t {
   // De otros estados.
   HUNGRY,
   ERROR,
-  UNPAID
+  UNPAID,
+  // Al encender.
+  HELLO
 };
 
 // Reserva la memoria para leer y descomprimir.
@@ -40,6 +42,9 @@ void clipsPlay(Clip clip);
 // Cobro con la forma de `from` y evolucion a la del nivel actual. Devuelve en
 // cuantos ms aparece la forma nueva, o 0 si faltan los archivos.
 uint32_t clipsEvolve(uint8_t from);
+// Dibuja un cuadro concreto de una animacion del nivel indicado.
+bool clipsDrawFrame(TFT_eSprite& sprite, uint8_t level, Clip clip,
+                    uint16_t frame);
 // Dibuja el cuadro que toca en un sprite de 16 bits de PET_W x PET_H. `base`
 // se repite cuando no hay nada reproduciendose; si falta su archivo se usa el
 // reposo. Devuelve false si no se pudo leer.

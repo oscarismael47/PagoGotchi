@@ -66,7 +66,7 @@ def lift(level, k, top):
 
 
 def frame(level, t, mood="idle", move=None, free=(), draw=None, behind=None,
-          **face):
+          color=pollito.PANEL, **face):
     """Un cuadro. `draw(c, reach)` dibuja objetos y usa reach(lado, punto)."""
     move = {"pivot": (CX, GROUND), **(move or {})}
     face.setdefault("tongue", 0)
@@ -83,7 +83,8 @@ def frame(level, t, mood="idle", move=None, free=(), draw=None, behind=None,
         if draw:
             draw(c, reach)
     image = pollito.finish(pollito.scene(level, p, front=front,
-                                         behind=behind, **move), 3)
+                                         behind=behind, color=color,
+                                         **move), 3)
     return pollito.labelled(image, "", 48)
 
 
@@ -640,9 +641,91 @@ def sinpago(level, count=36):
     return frames
 
 
+# ------------------------------------------------------ Al encender
+
+SPLASH = (12, 17, 44)  # C_SPLASH de la aplicacion
+
+
+def spotlight(c):
+    """Luz suave detras de Gotchi; se apaga antes de llegar a los bordes."""
+    for i in range(7):
+        c.soft(CX, 90, 66 - i * 7, 54 - i * 6, (70, 92, 180), 24)
+    c.soft(CX, GROUND + 2, 56, 6, (90, 120, 220), 110)
+
+
+def hola(level, count=52):
+    """Cae, atrapa una moneda, se la come, mira caer el nombre y saluda.
+
+    Los cuadros van a la par de splash.cpp: el nombre cae desde el cuadro 24.
+    """
+    mouth = 99 if level == 1 else pollito.BODY[level][0]
+    shoulder_x, shoulder_y = SHAPE[level][2:]
+    frames = []
+    for f in range(count):
+        t = f / 24
+        face, move, free, draw = {}, {}, (), None
+        if f < 10:  # cae desde arriba y rebota
+            if f < 6:
+                u = f / 5
+                move = {"hop": 150 * (1 - u * u), "squash": -0.14}
+            else:
+                u = (f - 6) / 3
+                move = {"hop": math.sin(u * math.pi) * 12,
+                        "squash": 0.32 * (1 - u)}
+            mood = "wow" if f < 6 else "squint"
+            face = {"look": (0.0, 1.0), "flap": math.sin(f * 2.4)}
+        elif f < 17:  # salta por la moneda
+            u = (f - 9) / 7
+            hop = math.sin(u * math.pi * 0.85) * 28
+            y = -8 + (mouth - hop + 8) * ease(u)
+
+            def draw(c, reach, y=y, u=u):
+                coin(c, CX, y, 13 - 6 * u, u * 6)
+            mood, move = "wow", {"hop": hop, "squash": -0.12 * u}
+            face = {"look": (0.0, -1.0), "gape": 1.1, "flap": u}
+        elif f < 26:  # se la come
+            chew = math.sin((f - 17) * 1.4)
+
+            def draw(c, reach, f=f):
+                if f < 23:
+                    c.text(34, 40, "¡ÑAM!", 17 + (f < 20) * 5, GOLD[0], 14)
+                    for s in BOTH:
+                        sparkle(c, CX + s * (36 + (f - 17) * 5), 70, 8, WHITE)
+            mood = "happy"
+            move = {"squash": 0.2 if f < 19 else abs(chew) * 0.05,
+                    "angle": chew * 0.08}
+            face = {"puff": 1.0, "chew": chew}
+        elif f < 37:  # mira como cae el nombre
+            beat = abs(math.sin((f - 26) * 0.9))
+            mood = "wow"
+            move = {"hop": beat * 7, "squash": 0.1 * (1 - beat)}
+            face = {"look": (-0.9 + (f - 26) / 5.5, 1.0), "gape": 0.35,
+                    "flap": beat * 0.5}
+        else:  # saluda
+            wave = math.sin((f - 37) * 1.1)
+            mood, free = "happy", (1,)
+            move = {"angle": -0.06 + wave * 0.04, "hop": max(0.0, wave) * 4}
+            hand = (CX + shoulder_x + 20 + wave * 9,
+                    max(22, shoulder_y - 40 - abs(wave) * 5))
+
+            def draw(c, reach, f=f, hand=hand):
+                reach(1, hand)
+                if f >= 39:
+                    c.text(32, 32, "¡Hola!", min(17, 8 + (f - 39) * 3), WHITE,
+                           12)
+                for i in range(3):
+                    u = ((f - 37) / 12 + i / 3) % 1
+                    sparkle(c, 22 + i * 64, 110 - u * 80,
+                            6 * math.sin(u * math.pi))
+            face = {"gape": 0.55}
+        frames.append(frame(level, t, mood, move, free, draw, spotlight,
+                            SPLASH, **face))
+    return frames
+
+
 # Nombre del archivo y su animacion.
 ANIMATIONS = {
     "monto": monto, "telefono": telefono, "leyendo": leyendo,
     "reportes": reportes, "ajustes": ajustes, "qr": qr, "buscando": buscando,
-    "hambre": hambre, "error": error, "sinpago": sinpago,
+    "hambre": hambre, "error": error, "sinpago": sinpago, "hola": hola,
 }

@@ -24,7 +24,10 @@ from PIL import Image
 
 W, H = 172, 150
 LEVELS = 10
+OFFICIAL_LEVEL = 3  # la imagen oficial: la unica con "hola"
 FRAME_MS = 66
+PANEL = (22, 29, 63)  # C_PANEL de la aplicacion
+SPLASH = (12, 17, 44)  # C_SPLASH
 HERE = Path(__file__).resolve().parent / "salida"
 OUTPUT = HERE / "sd" / "pagogotchi" / "mascota"
 # Animacion: nombre del archivo, ms por cuadro y colores de su paleta.
@@ -39,6 +42,7 @@ CLIPS = {
                                    "ajustes", "qr", "buscando", "hambre")},
     "error": (FRAME_MS, 96),
     "sinpago": (83, 96),
+    "hola": (FRAME_MS, 128),  # al encender
 }
 
 
@@ -69,8 +73,8 @@ def render(level, name):
         pollito.backdrop = backdrop
 
 
-def indexed(frames, colors):
-    """Paleta comun a la animacion."""
+def indexed(frames, colors, background):
+    """Paleta comun a la animacion; `background` queda exacto."""
     atlas = Image.new("RGB", (W, H * len(frames)))
     for i, frame in enumerate(frames):
         atlas.paste(frame, (0, i * H))
@@ -80,12 +84,11 @@ def indexed(frames, colors):
     flat = image.getpalette()[:colors * 3]
     flat += [0] * (colors * 3 - len(flat))
     palette = [tuple(flat[i:i + 3]) for i in range(0, colors * 3, 3)]
-    # El fondo de reposo debe coincidir exactamente con el panel de la pantalla.
-    panel = (22, 29, 63)
+    # El fondo debe coincidir exactamente con el que tiene la pantalla.
     nearest = min(range(colors), key=lambda i: sum(
-        (a - b) ** 2 for a, b in zip(palette[i], panel)))
-    if sum((a - b) ** 2 for a, b in zip(palette[nearest], panel)) < 48:
-        palette[nearest] = panel
+        (a - b) ** 2 for a, b in zip(palette[i], background)))
+    if sum((a - b) ** 2 for a, b in zip(palette[nearest], background)) < 48:
+        palette[nearest] = background
     return image.tobytes(), palette
 
 
@@ -94,8 +97,8 @@ def rgb565(color):
     return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
 
 
-def encode(frames, frame_ms, colors, mark):
-    pixels, palette = indexed(frames, colors)
+def encode(frames, frame_ms, colors, mark, background):
+    pixels, palette = indexed(frames, colors, background)
     data, offsets = bytearray(), [0]
     for i in range(len(frames)):
         data += zlib.compress(pixels[i * W * H:(i + 1) * W * H], 9)
@@ -113,7 +116,8 @@ def build(job):
                  if caption == "Destello"), 0)
     images = [image for image, _ in frames]
     frame_ms, colors = CLIPS[name]
-    content = encode(images, frame_ms, colors, mark)
+    background = SPLASH if name == "hola" else PANEL
+    content = encode(images, frame_ms, colors, mark, background)
     (OUTPUT / f"n{level:02d}_{name}.pgc").write_bytes(content)
     # Muestra de cuadros repartidos para la hoja de revision.
     picks = [images[round(i * (len(images) - 1) / 11)] for i in range(12)]
@@ -138,7 +142,8 @@ def main():
     args = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     jobs = [(level, name) for level in args.niveles for name in CLIPS
-            if name != "evolucion" or level > 1]
+            if (name != "evolucion" or level > 1)
+            and (name != "hola" or level == OFFICIAL_LEVEL)]
     with ProcessPoolExecutor() as pool:
         results = list(pool.map(build, jobs))
     total = 0

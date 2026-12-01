@@ -12,6 +12,7 @@
 #include "keypad.h"
 #include "payments.h"
 #include "pet.h"
+#include "splash.h"
 #include "storage.h"
 #include "theme.h"
 #include "transfer.h"
@@ -1288,40 +1289,6 @@ void processSerialInput() {
 
 // ------------------------------------------------------------------ Inicio
 
-void showSplash() {
-  tft.fillScreen(C_PANEL);
-  petSetActivity(Activity::PARTY);
-  const char* title = "PagoGotchi";
-  tft.setFreeFont(&FreeSansBold24pt7b);
-  int16_t x = (SCREEN_W - tft.textWidth(title)) / 2;
-  tft.setTextDatum(ML_DATUM);
-
-  const uint32_t start = millis();
-  uint8_t letters = 0;
-  while (millis() - start < 2200) {
-    const float t = (millis() - start) / 1000.0f;
-    // Gotchi cae desde arriba y rebota hasta quedarse quieto.
-    const float fall = t < 0.45f
-                           ? t / 0.45f
-                           : 1.0f - fabsf(sinf((t - 0.45f) * 9)) * 0.18f *
-                                        max(0.0f, 1.0f - (t - 0.45f));
-    const int16_t y = -20 + static_cast<int16_t>(70 * fall);
-    petRender(millis(), (SCREEN_W - PET_W) / 2, y, C_PANEL, nullptr, true);
-    if (letters < strlen(title) && t > 0.5f + letters * 0.09f) {
-      const char letter[2] = {title[letters], '\0'};
-      tft.setTextColor(letters < 4 ? C_MINT : C_TEXT, C_PANEL);
-      tft.drawString(letter, x, 232);
-      x += tft.textWidth(letter);
-      ++letters;
-    }
-    delay(20);
-  }
-  tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(C_MUTED, C_PANEL);
-  tft.drawString("Tu mascota de cobros", SCREEN_W / 2, 280, 4);
-  delay(500);
-}
-
 void setup() {
   Serial.setRxBufferSize(8192);  // caben los bloques que envia enviar.py
   Serial.begin(115200);
@@ -1352,15 +1319,15 @@ void setup() {
   settingsLoad(state.settings);
   audioSetVolume(state.settings.volume);
   if (!audioBegin()) Serial.println("AVISO: audio no disponible.");
+  splashBegin(tft);
   if (!storageBegin(tft.getSPIinstance(), state.settings.demo)) {
     Serial.println("AVISO: microSD no disponible.");
   }
-  // La bienvenida ya muestra a Gotchi con la forma de su nivel.
+  // El nivel se fija antes de la bienvenida, que reproduce la forma oficial.
   const uint32_t paid = recordSummary().paidCount;
   petSetLevel(petLevel(paid), petAura(paid));
   audioPlay(Sfx::HELLO);
-  showSplash();
-  netBegin();
+  splashRun(tft, netBegin);
 
   refreshSummary();
   petSetHungry(isHungry());

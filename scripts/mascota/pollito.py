@@ -358,8 +358,9 @@ def backdrop(t, color=PANEL, beams=None, strength=1.0):
     return c
 
 
-def scene(level, p, coins=(), front=None, behind=None, beams=None, **move):
-    c = backdrop(p["t"], beams=beams)
+def scene(level, p, coins=(), front=None, behind=None, beams=None,
+          color=PANEL, **move):
+    c = backdrop(p["t"], color, beams)
     shift = move.get("dx", 0)
     c.soft(CX + shift, GROUND + 3, 44 * (1 - move.get("hop", 0) / 90), 5,
            (6, 8, 28), 230)
