@@ -7,12 +7,14 @@
 #include "app.h"
 #include "audio.h"
 #include "charges.h"
+#include "clips.h"
 #include "config.h"
 #include "keypad.h"
 #include "payments.h"
 #include "pet.h"
 #include "storage.h"
 #include "theme.h"
+#include "transfer.h"
 #include "ui.h"
 
 #if !ARDUINO_USB_CDC_ON_BOOT
@@ -53,6 +55,9 @@ uint32_t petFrameMs = 0;  // diagnostico de la animacion
 uint16_t petFrames = 0;
 uint16_t petFps = 0;
 uint32_t fpsSince = 0;
+uint32_t revealAt = 0;  // cuando la evolucion muestra la forma nueva; 0 = no
+uint8_t revealLevel = 1;
+uint32_t previewUntil = 0;  // fin de una evolucion de prueba; 0 = no hay
 
 // Cobro en pantalla que se esta vigilando.
 struct {
@@ -159,10 +164,21 @@ Activity activityFor(Screen screen) {
   }
 }
 
-void refreshSummary() {
+// Gotchi come, evoluciona y, al aparecer la forma nueva, lo anuncia.
+void startEvolution(uint8_t from, uint8_t to) {
+  revealAt = millis() + petEvolve(from);
+  revealLevel = to;
+}
+
+// Con `paid`, subir de nivel se muestra como una evolucion. Al encender o al
+// cambiar de tarjeta o de modo, la forma cambia sin animacion.
+void refreshSummary(bool paid = false) {
+  const uint8_t previous = petLevel(state.summary.paidCount);
   state.summary = recordSummary();
-  const uint8_t level = petLevel(state.summary.xp);
-  petSetStage(level >= 10 ? 3 : level >= 6 ? 2 : level >= 3 ? 1 : 0);
+  const uint8_t level = petLevel(state.summary.paidCount);
+  previewUntil = 0;
+  petSetLevel(level, petAura(state.summary.paidCount));
+  if (paid && level > previous) startEvolution(previous, level);
 }
 
 void redraw() {
@@ -193,15 +209,11 @@ void feed(const Progress& before) {
   state.satiety = min(100, state.satiety + SATIETY_PER_PAYMENT);
   petSetHungry(isHungry());
   uiDrawStats(state);
-  petReact(Reaction::FEED);
-  const Progress after = progressOf(state.summary);
+  petReact(Reaction::FEED);  // no interrumpe una evolucion
   Sfx sound = Sfx::PAID;
-  if (after.goalMet && !before.goalMet) {
+  if (goalMet(state.summary) && !before.goalMet) {
     sound = Sfx::GOAL;
     say("Meta semanal cumplida!", 6000);
-  } else if (after.level > before.level) {
-    sound = Sfx::LEVEL_UP;
-    say("Subi a nivel " + String(after.level) + "!", 6000);
   }
   audioPlay(sound);
 }
@@ -237,13 +249,15 @@ void showResult(PayStatus status, uint32_t cents, bool saved,
   state.lastCents = cents;
   state.lastSaved = saved;
   state.lastConfirmed = confirmed;
-  refreshSummary();
+  refreshSummary(status == PayStatus::PAID);
   go(Screen::SUCCESS);
   if (status == PayStatus::PAID) {
     feed(before);
   } else if (status == PayStatus::EXPIRED) {
+    petReact(Reaction::UNPAID);
     audioPlay(Sfx::EXPIRED);
   } else if (status == PayStatus::CANCELED) {
+    petReact(Reaction::UNPAID);
     audioPlay(Sfx::CANCELED);
   } else {
     audioPlay(Sfx::PENDING);
@@ -288,12 +302,13 @@ void settleFromRecord(PayStatus status) {
   const Progress before = progressOf(state.summary);
   chargesCancel();
   const bool saved = recordSetStatus(state.recordId, status);
-  refreshSummary();
+  refreshSummary(status == PayStatus::PAID);
   redraw();
   if (status == PayStatus::PAID) {
     say("Anotado como pagado");
     feed(before);
   } else {
+    petReact(Reaction::UNPAID);
     audioPlay(Sfx::CANCELED);
     say("Cobro cancelado");
   }
@@ -738,7 +753,7 @@ void onChecked(const Outcome& outcome) {
   const bool current = outcome.recordId == state.recordId;
 
   if (outcome.type == EventType::PAID) {
-    refreshSummary();
+    refreshSummary(true);
     if (watching() && current) {
       showResult(PayStatus::PAID, outcome.cents, outcome.saved, true,
                  before);
@@ -770,6 +785,7 @@ void onChecked(const Outcome& outcome) {
       recordSetStatus(state.recordId, PayStatus::EXPIRED);
       refreshSummary();
       redraw();
+      petReact(Reaction::UNPAID);
       audioPlay(Sfx::EXPIRED);
       say("Vencio sin pago");
     } else {
@@ -787,7 +803,7 @@ void onSynced(const Outcome& outcome) {
   state.syncAdded = outcome.added;
   state.syncTodayCount = outcome.todayCount;
   state.syncTodayCents = outcome.todayCents;
-  refreshSummary();
+  refreshSummary(true);
   redraw();
   if (outcome.settled || outcome.added) {
     say("Encontre dinero!", 5000);
@@ -814,7 +830,7 @@ void updateCharges() {
       if (state.screen == Screen::SYNC) {
         onSynced(outcome);
       } else {
-        refreshSummary();
+        refreshSummary(true);
       }
       break;
     case EventType::FAILED:
@@ -969,6 +985,15 @@ void updatePet(uint32_t now) {
         audioPlay(Sfx::HUNGRY);
       }
     }
+  }
+  if (revealAt && static_cast<int32_t>(now - revealAt) >= 0) {
+    revealAt = 0;
+    audioPlay(Sfx::LEVEL_UP);
+    say("Evolucione! Nivel " + String(revealLevel), 6000);
+  }
+  if (previewUntil && static_cast<int32_t>(now - previewUntil) >= 0) {
+    refreshSummary();  // vuelve la forma real
+    uiDrawStats(state);
   }
   const bool canSleep = !watching() && state.screen != Screen::QR_WAIT &&
                         !chargesBusy();
@@ -1189,9 +1214,25 @@ void updateSelfTest() {
   testStep();
 }
 
+// Muestra la evolucion al siguiente nivel sin tocar la microSD; unos segundos
+// despues de la ultima vuelve la forma real.
+void previewEvolution() {
+  static uint8_t from = 1;
+  petSetSleeping(false);
+  lastKeyAt = millis();
+  petSetLevel(from + 1, 0);
+  startEvolution(from, from + 1);
+  previewUntil = revealAt + 6000;
+  audioPlay(Sfx::PAID);
+  Serial.printf("EVOLUCION de prueba: nivel %u a %u\n", from, from + 1);
+  from = from + 1 < PET_MAX_LEVEL ? from + 1 : 1;
+}
+
 // Las teclas tambien se pueden escribir en el Monitor Serie.
 // H = mantener *, S = captura, V = vistas de ejemplo, ? = estado,
-// T = probar el protocolo LoRa sin llamar a Pey, A = siguiente sonido.
+// T = probar el protocolo LoRa sin llamar a Pey, A = siguiente sonido,
+// E = siguiente evolucion de prueba, P = animacion de cobro sin cobrar,
+// F = recibir un archivo de la mascota.
 void processSerialInput() {
   if (!Serial.available()) return;
   const char c = Serial.read();
@@ -1210,6 +1251,20 @@ void processSerialInput() {
     audioPlay(sound);
     Serial.printf("SONIDO %s vol=%u\n", audioName(sound),
                   state.settings.volume);
+  } else if (c == 'E' && state.screen == Screen::HOME) {
+    previewEvolution();
+  } else if (c == 'P' && state.screen == Screen::HOME) {
+    petSetSleeping(false);
+    lastKeyAt = millis();
+    petReact(Reaction::FEED);
+    audioPlay(Sfx::PAID);
+  } else if (c == 'F') {
+    const bool allowed = state.screen == Screen::HOME && !chargesBusy();
+    if (allowed) {
+      lastKeyAt = millis();
+      say("Recibiendo archivos...", 5000);
+    }
+    transferReceive(allowed);
   } else if (c == 'S') {
     sendScreenshot();
   } else if (c == 'V' && state.screen == Screen::HOME) {
@@ -1234,7 +1289,7 @@ void processSerialInput() {
 // ------------------------------------------------------------------ Inicio
 
 void showSplash() {
-  tft.fillScreen(C_BG);
+  tft.fillScreen(C_PANEL);
   petSetActivity(Activity::PARTY);
   const char* title = "PagoGotchi";
   tft.setFreeFont(&FreeSansBold24pt7b);
@@ -1251,10 +1306,10 @@ void showSplash() {
                            : 1.0f - fabsf(sinf((t - 0.45f) * 9)) * 0.18f *
                                         max(0.0f, 1.0f - (t - 0.45f));
     const int16_t y = -20 + static_cast<int16_t>(70 * fall);
-    petRender(millis(), (SCREEN_W - PET_W) / 2, y, C_BG, nullptr, true);
+    petRender(millis(), (SCREEN_W - PET_W) / 2, y, C_PANEL, nullptr, true);
     if (letters < strlen(title) && t > 0.5f + letters * 0.09f) {
       const char letter[2] = {title[letters], '\0'};
-      tft.setTextColor(letters < 4 ? C_MINT : C_TEXT, C_BG);
+      tft.setTextColor(letters < 4 ? C_MINT : C_TEXT, C_PANEL);
       tft.drawString(letter, x, 232);
       x += tft.textWidth(letter);
       ++letters;
@@ -1262,12 +1317,13 @@ void showSplash() {
     delay(20);
   }
   tft.setTextDatum(MC_DATUM);
-  tft.setTextColor(C_MUTED, C_BG);
+  tft.setTextColor(C_MUTED, C_PANEL);
   tft.drawString("Tu mascota de cobros", SCREEN_W / 2, 280, 4);
   delay(500);
 }
 
 void setup() {
+  Serial.setRxBufferSize(8192);  // caben los bloques que envia enviar.py
   Serial.begin(115200);
   // Sin computadora conectada, imprimir no debe detener la aplicacion.
   Serial.setTxTimeoutMs(5);
@@ -1296,11 +1352,14 @@ void setup() {
   settingsLoad(state.settings);
   audioSetVolume(state.settings.volume);
   if (!audioBegin()) Serial.println("AVISO: audio no disponible.");
-  audioPlay(Sfx::HELLO);
-  showSplash();
   if (!storageBegin(tft.getSPIinstance(), state.settings.demo)) {
     Serial.println("AVISO: microSD no disponible.");
   }
+  // La bienvenida ya muestra a Gotchi con la forma de su nivel.
+  const uint32_t paid = recordSummary().paidCount;
+  petSetLevel(petLevel(paid), petAura(paid));
+  audioPlay(Sfx::HELLO);
+  showSplash();
   netBegin();
 
   refreshSummary();

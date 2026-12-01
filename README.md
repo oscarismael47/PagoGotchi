@@ -5,7 +5,7 @@ saber en el momento que le pagaron.**
 
 Es un dispositivo portátil que se comunica por radio LoRa con un punto que sí
 tiene internet. Además funciona como una mascota virtual para gestionar cobros:
-**Gotchi**, su personaje, come monedas cuando cobras, sube de nivel con tus ventas
+**Gotchi**, su personaje, come monedas cuando cobras, evoluciona con cada nivel
 y pide cobros cuando tiene hambre.
 
 > **Estado actual:** prototipo en desarrollo. Con cobros reales se probaron el

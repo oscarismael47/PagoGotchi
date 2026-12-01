@@ -4,6 +4,7 @@
 #include <Arduino.h>
 
 #include "config.h"
+#include "pet.h"
 #include "storage.h"
 
 enum class Screen : uint8_t {
@@ -57,14 +58,38 @@ struct AppState {
   uint8_t satiety = 60;  // 0 a 100: baja con el tiempo y sube al cobrar
 };
 
-inline uint8_t petLevel(uint32_t xp) {
+// Cada cobro pagado es una interaccion y vale lo mismo, sin importar el monto.
+// Cada nivel pide un cobro mas que el anterior: 1, 3, 6, 10... hasta 45.
+inline uint32_t levelStartCharges(uint8_t level) {
+  return level * (level - 1UL) / 2;
+}
+
+inline uint8_t petLevel(uint32_t paid) {
   uint8_t level = 1;
-  while (level < 99 && xp >= 40UL * level * level) ++level;
+  while (level < PET_MAX_LEVEL && paid >= levelStartCharges(level + 1)) {
+    ++level;
+  }
   return level;
 }
 
-inline uint32_t levelStartXp(uint8_t level) {
-  return 40UL * (level - 1) * (level - 1);
+// En el ultimo nivel, cada tantos cobros cambia el color del aura.
+constexpr uint32_t AURA_CHARGES = 10;
+
+inline uint8_t petAura(uint32_t paid) {
+  const uint32_t top = levelStartCharges(PET_MAX_LEVEL);
+  return paid < top ? 0 : (paid - top) / AURA_CHARGES;
+}
+
+// Avance (0 a 1) hacia el siguiente nivel; en el ultimo, hacia el siguiente
+// color del aura.
+inline float levelProgress(uint32_t paid) {
+  const uint8_t level = petLevel(paid);
+  const uint32_t from = levelStartCharges(level);
+  if (level >= PET_MAX_LEVEL) {
+    return ((paid - from) % AURA_CHARGES) / static_cast<float>(AURA_CHARGES);
+  }
+  return static_cast<float>(paid - from) /
+         (levelStartCharges(level + 1) - from);
 }
 
 inline bool goalMet(const Summary& summary) {
@@ -81,10 +106,9 @@ inline String goalText(const Summary& summary) {
 
 // Avance de Gotchi antes de un pago, para celebrar lo que cambie.
 struct Progress {
-  uint8_t level;
   bool goalMet;
 };
 
 inline Progress progressOf(const Summary& summary) {
-  return {petLevel(summary.xp), goalMet(summary)};
+  return {goalMet(summary)};
 }

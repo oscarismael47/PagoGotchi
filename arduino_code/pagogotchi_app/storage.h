@@ -33,7 +33,6 @@ struct Summary {
   uint32_t qrPaid;
   uint32_t phonePaid;
   uint32_t linkPaid;
-  uint32_t xp;
   uint16_t weekCount;  // cobros pagados en la semana (lunes a domingo)
   uint16_t weekGoal;   // meta de esta semana, segun las anteriores
   bool goalRaised;     // la semana pasada hizo subir la meta

@@ -287,7 +287,7 @@ void renderHeader(const AppState& state) {
   } else if (netSimulated()) {
     chip(300, 17, 54, "SIMUL", C_GOLD, C_DARK);
   }
-  chip(362, 17, 48, "Nv " + String(petLevel(state.summary.xp)), C_VIOLET,
+  chip(362, 17, 48, "Nv " + String(petLevel(state.summary.paidCount)), C_VIOLET,
        C_DARK);
 
   drawSignal();
@@ -441,11 +441,9 @@ void renderStats(const AppState& state) {
   tiny("Energia", x, y + 9, C_MUTED);
   bar(x + 58, y + 5, 102, 9, state.satiety / 100.0f, energy);
 
-  const uint8_t level = petLevel(state.summary.xp);
-  const uint32_t from = levelStartXp(level), to = levelStartXp(level + 1);
-  tiny("Nivel " + String(level), x, y + 27, C_MUTED);
-  bar(x + 58, y + 23, 102, 9,
-      static_cast<float>(state.summary.xp - from) / (to - from), C_VIOLET);
+  const uint32_t paid = state.summary.paidCount;
+  tiny("Nivel " + String(petLevel(paid)), x, y + 27, C_MUTED);
+  bar(x + 58, y + 23, 102, 9, levelProgress(paid), C_VIOLET);
 }
 
 void renderPanel(const AppState& state) {

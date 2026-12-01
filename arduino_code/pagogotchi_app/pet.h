@@ -1,4 +1,5 @@
-// Gotchi, la mascota de PagoGotchi: se dibuja por completo con primitivas.
+// Gotchi, la mascota de PagoGotchi. Sus animaciones estan en la microSD
+// (clips.h); sin ellas se dibuja con primitivas la mascota anterior.
 #pragma once
 
 #include <TFT_eSPI.h>
@@ -17,7 +18,22 @@ enum class Activity : uint8_t {
 };
 
 // Reacciones breves a lo que ocurre.
-enum class Reaction : uint8_t { NONE, KEY, LOVE, FEED, ERROR, WAKE };
+enum class Reaction : uint8_t {
+  NONE,
+  KEY,
+  LOVE,
+  FEED,
+  ERROR,
+  WAKE,
+  EVOLVE,
+  UNPAID  // un cobro vencio o se cancelo
+};
+
+constexpr uint8_t PET_MAX_LEVEL = 10;  // una forma distinta por nivel
+// En la mascota anterior, desde que empieza una evolucion hasta que aparece
+// la forma nueva.
+constexpr uint32_t PET_REVEAL_MS = 3900;
+constexpr uint32_t PET_EVOLVE_MS = 5800;  // duracion completa
 
 bool petBegin(TFT_eSPI& tft);
 void petSetActivity(Activity activity);
@@ -25,7 +41,11 @@ void petReact(Reaction reaction);
 void petSetSleeping(bool sleeping);
 bool petSleeping();
 void petSetHungry(bool hungry);
-void petSetStage(uint8_t stage);  // 0 a 3, cambia sus accesorios
+// Forma segun el nivel (1 a PET_MAX_LEVEL) y color del aura de la ultima.
+void petSetLevel(uint8_t level, uint8_t aura);
+// Come, brilla y pasa de la forma de `fromLevel` a la actual. Devuelve en
+// cuantos ms aparece la forma nueva.
+uint32_t petEvolve(uint8_t fromLevel);
 // Dibuja un cuadro sobre el color indicado. Puede copiarlo a un lienzo y/o
 // directamente a la pantalla.
 void petRender(uint32_t now, int16_t x, int16_t y, uint16_t background,

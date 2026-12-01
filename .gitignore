@@ -21,6 +21,9 @@ sitio_pagogotchi/datos/
 # Datos del servidor PagoGotchi (claves de equipos)
 servidor_pagogotchi/datos/
 
+# GIF de revision de la mascota
+scripts/mascota/salida/
+
 # Instrucciones locales
 CLAUDE.md
 

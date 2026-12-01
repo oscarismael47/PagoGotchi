@@ -112,9 +112,63 @@ En Ajustes, opcion `1`. Simula todo sin usar la radio (el cobro "se paga" a los
 | Elemento | Regla |
 |---|---|
 | Energia | Sube 35 puntos con cada cobro pagado y baja 1 cada 20 s. Con menos de 25 tiene hambre. Se reinicia en 60 al encender |
-| Nivel | Cada cobro pagado da 20 puntos mas 1 por cada 10 pesos (maximo 100 extra). Nivel 2 con 40 puntos, 3 con 160, 4 con 360 |
-| Apariencia | Brote (niveles 1-2), monio (3-5), audifonos (6-9), corona (10 o mas) |
+| Nivel | Cuenta los cobros pagados, sin importar el monto. Cada nivel pide uno mas que el anterior, hasta el nivel 10 |
+| Evolucion | Cambia de forma en cada nivel; ver la tabla siguiente |
 | Sueno | Tras 60 s sin teclas, salvo con un cobro en curso |
+
+### Niveles y formas
+
+Gotchi es un pollito de la moneda.
+
+| Nivel | Cobros pagados | Forma |
+|---|---|---|
+| 1 | 0 | Huevo dorado con patas |
+| 2 | 1 | Asoma del cascaron |
+| 3 | 3 | Pollito |
+| 4 | 6 | Gorro y alas de billete |
+| 5 | 10 | Pollo joven con cola de billetes |
+| 6 | 15 | Cresta de monedas |
+| 7 | 21 | Corredor de patas largas |
+| 8 | 28 | Mercader con morral |
+| 9 | 36 | Abanico de billetes |
+| 10 | 45 | Gallo de oro sobre pilas de monedas |
+
+El nivel se calcula con los cobros pagados de la microSD, incluidos los marcados
+a mano; el modo demo lleva el suyo.
+
+| Momento | Animacion |
+|---|---|
+| En reposo | Se balancea |
+| Con hambre, en el inicio | Piensa en monedas y le ruge la panza |
+| Escribir un monto | Con una calculadora |
+| Pantallas de telefono | Con un telefono que suena |
+| Historial y detalle | Hojea una libreta |
+| Reportes | Con una grafica |
+| Ajustes | Con engranes |
+| QR o enlace en pantalla | Una flecha senala el codigo |
+| Creando un cobro o conciliando | Busca con una lupa |
+| Cobro vencido o cancelado | La moneda se le escapa rodando |
+| Un error | Se marea |
+| Cobro pagado | Se come la moneda con varios gags y celebra (unos 6 s) |
+| Subir de nivel | Primero el cobro; despues se ilumina, alterna las siluetas y aparece transformado (unos 13 s en total) |
+| `0` en el inicio | Brinca entre corazones |
+| Sin teclas por 60 s | Duerme |
+
+Al encender o cambiar de tarjeta o de modo, la forma cambia sin animacion.
+
+## Animaciones en la microSD
+
+Estan en `/pagogotchi/mascota/` (149 archivos, unos 18 MB). Se generan y se
+copian por USB, con el equipo en el inicio y el Monitor Serie cerrado:
+
+```powershell
+py scripts/mascota/exportar.py
+uv run --with pyserial scripts/mascota/enviar.py COM7
+```
+
+Tambien se puede copiar a mano la carpeta
+`scripts/mascota/salida/sd/pagogotchi/` a la tarjeta. Si faltan los archivos o
+no hay tarjeta, se dibuja la mascota anterior.
 
 ## Meta semanal
 
@@ -188,6 +242,9 @@ A 115200 baudios:
 | `V` | Dibuja vistas de ejemplo en memoria y las envia como capturas, sin ejecutar acciones |
 | `S` | Captura de la pantalla actual |
 | `A` | Toca el siguiente sonido, sin ejecutar acciones |
+| `E` | Desde el inicio, muestra la evolucion al siguiente nivel sin escribir en la microSD; despues vuelve la forma real |
+| `P` | Desde el inicio, muestra la animacion de cobro sin cobrar ni escribir |
+| `F` | Recibe un archivo de la mascota (lo usa `enviar.py`) |
 | `?` | Estado, cuadros por segundo y audio |
 | `0`-`9`, `*`, `#`, `H` | Teclas (`H` es mantener `*`) |
 
@@ -201,7 +258,9 @@ las pruebas.
 |---|---|
 | `pagogotchi_app.ino` | Flujo de pantallas, teclas y reglas de la mascota |
 | `ui.cpp` | Dibujo de las pantallas en un lienzo en PSRAM |
-| `pet.cpp` | Animaciones de Gotchi |
+| `pet.cpp` | Reacciones de Gotchi y la mascota dibujada de respaldo |
+| `clips.cpp` | Animaciones de Gotchi leidas de la microSD |
+| `transfer.cpp` | Recepcion de esas animaciones por USB |
 | `blit.cpp` | Envio rapido a la TFT |
 | `charges.cpp` | Cobros, consultas, conciliacion y modo demo |
 | `payments.cpp` | Solicitudes, reintentos, avisos, hora y matriz QR |

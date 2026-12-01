@@ -4,6 +4,7 @@
 #include <SD.h>
 #include <time.h>
 
+#include "clips.h"
 #include "config.h"
 
 namespace {
@@ -208,6 +209,7 @@ bool storageMount() {
     if (!records[i].saved) pending[pendingCount++] = records[i];
   }
 
+  clipsClose();  // un archivo abierto deja de valer al volver a montar
   SD.end();
   ready = SD.begin(SD_CS_PIN, *bus, SD_FREQUENCY);
   // Si no se puede renombrar, se avisa del fallo en vez de empezar sin historial.
@@ -357,7 +359,6 @@ Summary recordSummary() {
 
     ++summary.paidCount;
     summary.paidCents += record.cents;
-    summary.xp += 20 + min<uint32_t>(record.cents / 1000, 100);
     if (record.type == PayType::PHONE) {
       ++summary.phonePaid;
     } else if (record.type == PayType::LINK) {

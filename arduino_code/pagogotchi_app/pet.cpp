@@ -5,6 +5,7 @@
 #include <math.h>
 
 #include "blit.h"
+#include "clips.h"
 #include "config.h"
 #include "theme.h"
 
@@ -15,6 +16,23 @@ constexpr float BASE_Y = 94.0f;  // centro del cuerpo en reposo
 constexpr float BODY_RX = 41.0f;
 constexpr float BODY_RY = 37.0f;
 constexpr uint8_t MAX_PARTICLES = 30;
+
+// Fases de una evolucion, en ms desde que empieza.
+constexpr uint32_t EAT_END = 1500;    // se come las monedas
+constexpr uint32_t SHAKE_END = 2300;  // tiembla
+constexpr uint32_t MORPH_END = 3700;  // alterna entre las dos siluetas
+constexpr uint32_t BURST_END = 4100;  // destello
+static_assert(PET_REVEAL_MS > MORPH_END && PET_REVEAL_MS < BURST_END,
+              "La forma nueva debe aparecer durante el destello.");
+
+// Tamano del cuerpo por nivel; el indice 0 no se usa y el nivel 1 es el huevo.
+constexpr float FORM_RX[PET_MAX_LEVEL + 1] = {0,  29, 31, 33, 35, 36,
+                                              37, 39, 39, 41, 41};
+constexpr float FORM_RY[PET_MAX_LEVEL + 1] = {0,  38, 29, 31, 32, 34,
+                                              39, 39, 39, 40, 40};
+// El aura de la ultima forma cambia de color al seguir cobrando.
+constexpr uint16_t AURA_COLORS[] = {C_GOLD, C_SKY, C_PINK, C_VIOLET, C_CORAL};
+constexpr uint8_t AURA_COUNT = sizeof(AURA_COLORS) / sizeof(AURA_COLORS[0]);
 
 enum class Particle : uint8_t {
   NONE,
@@ -27,6 +45,10 @@ enum class Particle : uint8_t {
 };
 enum class Eyes : uint8_t { OPEN, BLINK, HAPPY, SLEEP, DIZZY, STAR, WIDE };
 enum class Mouth : uint8_t { SMILE, BIG, OPEN, FLAT, SAD, SMALL, WAVY };
+
+struct Colors {
+  uint16_t body, belly, outline;
+};
 
 struct Bit {
   Particle type;
@@ -45,7 +67,11 @@ Reaction reaction = Reaction::NONE;
 uint32_t reactionStart = 0;
 bool sleeping = false;
 bool hungry = false;
-uint8_t stage = 0;
+// Hasta leer la microSD se muestra la primera forma fuera del huevo.
+uint8_t formLevel = 2;
+uint8_t evolveFrom = 1;
+uint8_t auraIndex = 0;
+float armWidth = 13;  // las primeras formas tienen brazos delgados
 
 uint32_t lastFrame = 0;
 uint32_t nextBlink = 2500;
@@ -65,6 +91,8 @@ uint32_t reactionLength(Reaction r) {
       return 1600;
     case Reaction::WAKE:
       return 700;
+    case Reaction::EVOLVE:
+      return PET_EVOLVE_MS;
     default:
       return 0;
   }
@@ -203,10 +231,11 @@ void drawMouth(float x, float y, Mouth mouth, float t) {
 
 void drawArm(float shoulderX, float shoulderY, float handX, float handY,
              uint16_t body, uint16_t outline) {
-  thickLine(shoulderX, shoulderY, handX, handY, 13, outline);
-  thickLine(shoulderX, shoulderY, handX, handY, 9, body);
-  sprite->fillSmoothCircle(handX, handY, 8, outline);
-  sprite->fillSmoothCircle(handX, handY, 6, body);
+  const int hand = armWidth * 0.62f;
+  thickLine(shoulderX, shoulderY, handX, handY, armWidth, outline);
+  thickLine(shoulderX, shoulderY, handX, handY, armWidth - 4, body);
+  sprite->fillSmoothCircle(handX, handY, hand, outline);
+  sprite->fillSmoothCircle(handX, handY, hand - 2, body);
 }
 
 // Antena con moneda: emite ondas mientras busca el QR.
@@ -231,52 +260,198 @@ void drawAntenna(float x, float top, float t, uint16_t outline) {
   }
 }
 
-// Accesorios que Gotchi gana al subir de nivel.
-void drawAccessory(float x, float y, float rx, float ry) {
-  switch (stage) {
-    case 0:  // Brote
-      thickLine(x - 20, y - ry + 8, x - 24, y - ry - 4, 3, C_MINT_DARK);
-      sprite->fillEllipse(x - 31, y - ry - 7, 8, 4, rgb(130, 230, 90));
-      sprite->fillEllipse(x - 18, y - ry - 8, 7, 4, rgb(90, 200, 70));
-      break;
-    case 1: {  // Aprendiz: monio
-      const float by = y + ry - 7;
-      sprite->fillTriangle(x - 17, by - 8, x - 17, by + 8, x, by, C_CORAL);
-      sprite->fillTriangle(x + 17, by - 8, x + 17, by + 8, x, by, C_CORAL);
-      sprite->fillSmoothCircle(x, by, 5, C_PINK);
-      break;
+// ------------------------------------------------------ Partes por nivel
+//
+// Cada nivel agrega algo: 2 brote, 3 orejas, 4 monio y extremidades grandes,
+// 5 cola, 6 audifonos, 7 cuernos, 8 alas, 9 alas grandes y capa, 10 corona y
+// aura.
+
+void drawAura(float x, float y, float t) {
+  const uint16_t color = AURA_COLORS[auraIndex];
+  const float pulse = sinf(t * 3) * 3;
+  sprite->drawEllipse(x, y - 4, 70 + pulse, 56 + pulse, color);
+  sprite->drawEllipse(x, y - 4, 69 + pulse, 55 + pulse, color);
+  sprite->drawEllipse(x, y - 4, 78 - pulse, 62 - pulse, C_EDGE);
+  for (int i = 0; i < 6; ++i) {
+    const float a = t * 1.4f + i * PI / 3;
+    sparkle(x + cosf(a) * (74 + pulse), y - 4 + sinf(a) * 58, 6, color);
+  }
+}
+
+void drawCape(float x, float y, float rx, float t) {
+  const float sway = sinf(t * 2.4f) * 4;
+  const float top = y - 2;
+  const float leftX = x - rx - 17 + sway, rightX = x + rx + 17 + sway;
+  sprite->fillTriangle(x - rx * 0.8f, top, x + rx * 0.8f, top, leftX, 134,
+                       C_CORAL);
+  sprite->fillTriangle(x + rx * 0.8f, top, rightX, 134, leftX, 134, C_CORAL);
+  thickLine(leftX, 133, rightX, 133, 4, C_GOLD);
+}
+
+void drawWings(float x, float y, float rx, float span, float t, bool fast) {
+  const float flap = sinf(t * (fast ? 14 : 4)) * 6;
+  for (int s = -1; s <= 1; s += 2) {
+    const float rootX = x + s * rx * 0.7f;
+    const float tipX = x + s * (rx + span), tipY = y - 12 - span * 0.45f + flap;
+    const float lowX = x + s * (rx + span * 0.75f), lowY = y + 6 + flap * 0.5f;
+    sprite->fillTriangle(rootX, y - 18, tipX, tipY, lowX, lowY, C_WHITE);
+    sprite->fillTriangle(rootX, y - 18, lowX, lowY, rootX, y + 12, C_WHITE);
+    // Plumas.
+    for (int i = 1; i <= 3; ++i) {
+      const float u = i / 4.0f;
+      sprite->fillSmoothCircle(tipX + (lowX - tipX) * u,
+                               tipY + (lowY - tipY) * u, span / 8 + 1, C_WHITE);
     }
-    case 2:  // Experto: audifonos
-      curve(x, y - ry - 2, rx - 2, -22, 5, C_VIOLET);
-      sprite->fillSmoothRoundRect(x - rx - 5, y - 20, 13, 26, 6, C_VIOLET);
-      sprite->fillSmoothRoundRect(x + rx - 7, y - 20, 13, 26, 6, C_VIOLET);
-      break;
-    default: {  // Maestro: corona
-      const float cy = y - ry + 2;
-      sprite->fillRect(x - 36, cy - 5, 29, 9, C_GOLD);
-      sprite->fillTriangle(x - 36, cy - 5, x - 36, cy - 19, x - 28, cy - 5,
-                           C_GOLD);
-      sprite->fillTriangle(x - 30, cy - 5, x - 22, cy - 22, x - 14, cy - 5,
-                           C_GOLD);
-      sprite->fillTriangle(x - 16, cy - 5, x - 8, cy - 19, x - 8, cy - 5,
-                           C_GOLD);
-      sprite->fillSmoothCircle(x - 22, cy - 1, 3, C_CORAL);
-      break;
+    thickLine(rootX, y - 18, tipX, tipY, 3, C_SKY);
+    thickLine(rootX, y - 6, lowX - s * 4, lowY - span * 0.3f, 2, C_SKY);
+  }
+}
+
+void drawTail(float x, float y, float rx, float ry, float t,
+              const Colors& colors) {
+  const float wag = sinf(t * (sleeping ? 1.2f : 5)) * 4;
+  const float ax = x + rx * 0.6f, ay = y + ry * 0.7f;
+  const float bx = x + rx + 15, by = y + ry * 0.65f + wag * 0.5f;
+  const float cx = x + rx + 25, cy = y + ry * 0.1f + wag;
+  thickLine(ax, ay, bx, by, 12, colors.outline);
+  thickLine(bx, by, cx, cy, 10, colors.outline);
+  thickLine(ax, ay, bx, by, 7, colors.body);
+  thickLine(bx, by, cx, cy, 5, colors.body);
+  coin(cx, cy - 2, 7, t * 3);
+}
+
+void drawEars(float x, float y, float rx, float ry, float t,
+              const Colors& colors) {
+  const float twitch = fmodf(t, 5.0f) < 0.3f ? 3 : 0;
+  const float droop = sleeping || hungry ? 12 : 0;
+  for (int s = -1; s <= 1; s += 2) {
+    const float inX = x + s * rx * 0.30f, inY = y - ry * 0.85f;
+    const float outX = x + s * rx * 0.96f, outY = y - ry * 0.25f;
+    const float tipX = x + s * (rx * 1.12f + droop * 0.4f);
+    const float tipY = y - ry * 1.28f + droop - (s > 0 ? twitch : 0);
+    sprite->fillTriangle(inX - s * 3, inY - 2, outX + s * 3, outY, tipX + s * 2,
+                         tipY - 3, colors.outline);
+    sprite->fillTriangle(inX, inY, outX, outY, tipX, tipY, colors.body);
+    sprite->fillTriangle(x + s * rx * 0.55f, y - ry * 0.80f,
+                         x + s * rx * 0.88f, y - ry * 0.55f, tipX - s * 4,
+                         tipY + 8, C_PINK);
+  }
+}
+
+void drawHorns(float x, float y, float rx, float ry) {
+  for (int s = -1; s <= 1; s += 2) {
+    const float baseX = x + s * rx * 0.34f, baseY = y - ry * 0.86f;
+    const float tipX = x + s * rx * 0.62f, tipY = y - ry - 17;
+    sprite->fillTriangle(baseX - 8, baseY, baseX + 8, baseY, tipX, tipY - 2,
+                         C_GOLD_DARK);
+    sprite->fillTriangle(baseX - 5, baseY, baseX + 5, baseY, tipX, tipY + 2,
+                         C_GOLD);
+  }
+}
+
+// Detras del cuerpo.
+void drawBackParts(uint8_t level, float x, float y, float rx, float ry,
+                   float t, bool party, const Colors& colors) {
+  if (level >= 10) drawAura(x, y, t);
+  if (level >= 9) drawCape(x, y, rx, t);
+  if (level >= 8) drawWings(x, y, rx, level >= 9 ? 38 : 23, t, party);
+  if (level >= 5) drawTail(x, y, rx, ry, t, colors);
+  if (level >= 3) drawEars(x, y, rx, ry, t, colors);
+  if (level >= 7) drawHorns(x, y, rx, ry);
+}
+
+// Delante del cuerpo.
+void drawAccessories(uint8_t level, float x, float y, float rx, float ry) {
+  if (level >= 2 && level <= 5) {  // brote
+    thickLine(x - 13, y - ry + 4, x - 17, y - ry - 8, 3, C_MINT_DARK);
+    sprite->fillEllipse(x - 24, y - ry - 11, 8, 4, rgb(130, 230, 90));
+    sprite->fillEllipse(x - 11, y - ry - 12, 7, 4, rgb(90, 200, 70));
+  }
+  if (level >= 4) {  // monio
+    const float by = y + ry - 7;
+    sprite->fillTriangle(x - 17, by - 8, x - 17, by + 8, x, by, C_CORAL);
+    sprite->fillTriangle(x + 17, by - 8, x + 17, by + 8, x, by, C_CORAL);
+    sprite->fillSmoothCircle(x, by, 5, C_PINK);
+  }
+  if (level >= 6 && level <= 9) {  // audifonos
+    curve(x, y - ry - 2, rx - 2, -22, 5, C_VIOLET);
+    sprite->fillSmoothRoundRect(x - rx - 5, y - 20, 13, 26, 6, C_VIOLET);
+    sprite->fillSmoothRoundRect(x + rx - 7, y - 20, 13, 26, 6, C_VIOLET);
+  }
+  if (level >= 10) {  // corona, bajo la moneda de la antena
+    const float cx = x + 3, cy = y - ry + 3;
+    sprite->fillRect(cx - 14, cy - 5, 29, 9, C_GOLD);
+    sprite->fillTriangle(cx - 14, cy - 5, cx - 14, cy - 18, cx - 6, cy - 5,
+                         C_GOLD);
+    sprite->fillTriangle(cx - 8, cy - 5, cx, cy - 19, cx + 8, cy - 5, C_GOLD);
+    sprite->fillTriangle(cx + 6, cy - 5, cx + 14, cy - 18, cx + 14, cy - 5,
+                         C_GOLD);
+    thickLine(cx - 13, cy + 3, cx + 13, cy + 3, 2, C_GOLD_DARK);
+    sprite->fillSmoothCircle(cx, cy - 1, 3, C_CORAL);
+  }
+}
+
+// Mitad de arriba mas angosta que la de abajo.
+void eggShape(float x, float y, float rx, float ry, uint16_t color) {
+  for (int dy = -static_cast<int>(ry); dy <= static_cast<int>(ry); ++dy) {
+    const float v = dy / ry;
+    const float narrow = v < 0 ? 1.0f + 0.22f * v : 1.0f;
+    const int half = rx * sqrtf(max(0.0f, 1.0f - v * v)) * narrow;
+    sprite->drawFastHLine(x - half, y + dy, half * 2 + 1, color);
+  }
+}
+
+void drawEgg(float x, float y, float rx, float ry, const Colors& colors) {
+  const bool plain = colors.body == C_MINT;
+  const uint16_t shell = plain ? rgb(250, 242, 220) : colors.belly;
+  const uint16_t spot = plain ? C_MINT : colors.body;
+  eggShape(x, y, rx + 3, ry + 3, colors.outline);
+  eggShape(x, y, rx, ry, shell);
+  sprite->fillEllipse(x - 15, y + 20, 7, 6, spot);
+  sprite->fillEllipse(x + 17, y + 12, 5, 7, spot);
+  sprite->fillEllipse(x + 4, y + 29, 5, 4, spot);
+  sprite->fillEllipse(x - 20, y - 4, 3, 5, spot);
+  // Grieta en la punta.
+  const float top = y - ry + 11;
+  thickLine(x - 15, top + 2, x - 8, top + 8, 2.5f, colors.outline);
+  thickLine(x - 8, top + 8, x - 1, top, 2.5f, colors.outline);
+  thickLine(x - 1, top, x + 6, top + 9, 2.5f, colors.outline);
+  thickLine(x + 6, top + 9, x + 13, top + 3, 2.5f, colors.outline);
+}
+
+// Una silueta blanca: todo lo dibujado sobre el fondo se vuelve blanco.
+void whiten() {
+  for (int py = 0; py < PET_H; ++py) {
+    for (int px = 0; px < PET_W; ++px) {
+      if (sprite->readPixel(px, py) != backgroundColor) {
+        sprite->drawPixel(px, py, C_WHITE);
+      }
     }
   }
 }
 
+// `age` es el tiempo dentro del destello.
+void drawBurst(float x, float y, uint32_t age) {
+  const float p = static_cast<float>(age) / (BURST_END - MORPH_END);
+  if (p < 0.5f) {
+    sprite->fillSmoothCircle(x, y, 24 + p * 130, C_WHITE);
+    return;
+  }
+  const float inner = 40 + (p - 0.5f) * 110;
+  for (int i = 0; i < 12; ++i) {
+    const float a = i * PI / 6;
+    thickLine(x + cosf(a) * inner, y + sinf(a) * inner,
+              x + cosf(a) * (inner + 22), y + sinf(a) * (inner + 22), 5,
+              i % 2 ? C_GOLD : C_WHITE);
+  }
+}
+
 // Brazos y objeto segun la actividad.
-void drawActivity(float x, float y, float rx, float t, uint16_t body,
-                  uint16_t outline) {
+void drawActivity(Activity shown, float x, float y, float rx, float t,
+                  uint16_t body, uint16_t outline) {
   // Los hombros quedan por debajo de las mejillas.
   const float lsx = x - rx + 8, rsx = x + rx - 8, sy = y + 17;
   const float swing = sinf(t * 2.6f) * 3;
-  Activity shown = activity;
-  if (reaction == Reaction::FEED || reaction == Reaction::LOVE) {
-    shown = Activity::PARTY;
-  }
-  if (sleeping) shown = Activity::IDLE;
 
   switch (shown) {
     case Activity::IDLE:
@@ -383,8 +558,28 @@ void drawActivity(float x, float y, float rx, float t, uint16_t body,
   }
 }
 
+// Monedas que caen directo a la boca.
+void emitFood(uint32_t now, float x, float y) {
+  const float startX = randomRange(18, PET_W - 18);
+  emit(Particle::COIN, startX, 4, (x - startX) * 2.2f, (y + 2) * 2.1f, 0.44f,
+       C_GOLD);
+  nextEmit = now + 140;
+}
+
+void emitConfetti(uint32_t now) {
+  const uint16_t colors[] = {C_GOLD, C_CORAL, C_SKY, C_VIOLET, C_PINK};
+  for (int i = 0; i < 3; ++i) {
+    emit(Particle::CONFETTI, randomRange(6, PET_W - 6), 0,
+         randomRange(-20, 20), randomRange(30, 80), 1.6f,
+         colors[esp_random() % 5]);
+  }
+  nextEmit = now + 90;
+}
+
 void emitParticles(uint32_t now, float x, float y, uint32_t age) {
   if (now < nextEmit) return;
+  const bool paid =
+      reaction == Reaction::FEED || reaction == Reaction::EVOLVE;
   if (sleeping) {
     emit(Particle::ZETA, x + 34, y - 30, 9, -16, 2.4f, C_SKY);
     nextEmit = now + 800;
@@ -392,20 +587,14 @@ void emitParticles(uint32_t now, float x, float y, uint32_t age) {
     emit(Particle::HEART, x + randomRange(-45, 45), y - 10,
          randomRange(-8, 8), randomRange(-45, -25), 1.2f, C_PINK);
     nextEmit = now + 160;
-  } else if (reaction == Reaction::FEED && age < 1500) {
-    // Monedas que caen directo a la boca.
-    const float startX = randomRange(18, PET_W - 18);
-    emit(Particle::COIN, startX, 4, (x - startX) * 2.2f, (y + 2) * 2.1f, 0.44f,
-         C_GOLD);
-    nextEmit = now + 140;
-  } else if (reaction == Reaction::FEED) {
-    const uint16_t colors[] = {C_GOLD, C_CORAL, C_SKY, C_VIOLET, C_PINK};
-    for (int i = 0; i < 3; ++i) {
-      emit(Particle::CONFETTI, randomRange(6, PET_W - 6), 0,
-           randomRange(-20, 20), randomRange(30, 80), 1.6f,
-           colors[esp_random() % 5]);
-    }
-    nextEmit = now + 90;
+  } else if (paid && age < EAT_END) {
+    emitFood(now, x, y);
+  } else if (reaction == Reaction::EVOLVE && age < BURST_END) {
+    emit(Particle::SPARK, x + randomRange(-70, 70), y + randomRange(-55, 35),
+         0, -22, 0.6f, esp_random() % 2 ? C_WHITE : C_GOLD);
+    nextEmit = now + 60;
+  } else if (paid) {
+    emitConfetti(now);
   } else if (reaction == Reaction::ERROR) {
     emit(Particle::DROP, x + 34, y - 20, 12, 20, 0.8f, C_SKY);
     nextEmit = now + 350;
@@ -461,9 +650,36 @@ void drawParticles(float dt, float t) {
   }
 }
 
+// Animacion que se repite segun lo que este pasando.
+Clip baseClip() {
+  if (sleeping) return Clip::SLEEP;
+  switch (activity) {
+    case Activity::CALC:
+      return Clip::AMOUNT;
+    case Activity::PHONE:
+      return Clip::PHONE;
+    case Activity::READ:
+      return Clip::READ;
+    case Activity::CHART:
+      return Clip::CHART;
+    case Activity::TOOLS:
+      return Clip::TOOLS;
+    case Activity::SIGN:
+      return Clip::SIGN;
+    case Activity::SEARCH:
+      return Clip::SEARCH;
+    case Activity::IDLE:
+      return hungry ? Clip::HUNGRY : Clip::IDLE;
+    default:
+      return Clip::IDLE;
+  }
+}
+
 }  // namespace
 
 bool petBegin(TFT_eSPI& tft) {
+  // Sin esta memoria solo se ve la mascota anterior.
+  if (!clipsBegin()) Serial.println("AVISO: sin memoria para Gotchi.");
   static TFT_eSprite instance(&tft);
   display = &tft;
   sprite = &instance;
@@ -479,6 +695,15 @@ bool petBegin(TFT_eSPI& tft) {
 void petSetActivity(Activity next) { activity = next; }
 
 void petReact(Reaction next) {
+  if (next == Reaction::FEED) clipsPlay(Clip::PAY);
+  if (next == Reaction::LOVE) clipsPlay(Clip::LOVE);
+  if (next == Reaction::ERROR) clipsPlay(Clip::ERROR);
+  if (next == Reaction::UNPAID) clipsPlay(Clip::UNPAID);
+  // Una evolucion solo la interrumpe un error.
+  if (reaction == Reaction::EVOLVE && next != Reaction::ERROR &&
+      millis() - reactionStart < PET_EVOLVE_MS) {
+    return;
+  }
   // Una tecla no interrumpe una reaccion importante.
   if (next == Reaction::KEY && reaction != Reaction::NONE &&
       reaction != Reaction::KEY) {
@@ -499,11 +724,33 @@ bool petSleeping() { return sleeping; }
 
 void petSetHungry(bool value) { hungry = value; }
 
-void petSetStage(uint8_t value) { stage = value; }
+void petSetLevel(uint8_t level, uint8_t aura) {
+  formLevel = constrain(level, 1, PET_MAX_LEVEL);
+  auraIndex = aura % AURA_COUNT;
+  clipsSetLevel(formLevel);
+}
+
+uint32_t petEvolve(uint8_t fromLevel) {
+  evolveFrom = constrain(fromLevel, 1, PET_MAX_LEVEL);
+  sleeping = false;
+  reaction = Reaction::EVOLVE;
+  reactionStart = millis();
+  nextEmit = 0;
+  const uint32_t reveal = clipsEvolve(evolveFrom);
+  return reveal ? reveal : PET_REVEAL_MS;
+}
 
 void petRender(uint32_t now, int16_t screenX, int16_t screenY,
                uint16_t background, TFT_eSprite* canvas, bool toScreen) {
   if (!sprite) return;
+  // Las animaciones estan dibujadas sobre el color del panel.
+  if (background == C_PANEL && clipsDraw(*sprite, now, baseClip())) {
+    if (canvas) sprite->pushToSprite(canvas, screenX, screenY);
+    if (toScreen) {
+      blit(*display, *sprite, 0, 0, PET_W, PET_H, screenX, screenY);
+    }
+    return;
+  }
   backgroundColor = background;
   const float dt = min<uint32_t>(now - lastFrame, 200) / 1000.0f;
   lastFrame = now;
@@ -514,20 +761,43 @@ void petRender(uint32_t now, int16_t screenX, int16_t screenY,
     reaction = Reaction::NONE;
   }
 
+  // Momento de la evolucion.
+  const bool evolving = reaction == Reaction::EVOLVE;
+  const bool eating = (reaction == Reaction::FEED || evolving) && age < EAT_END;
+  const bool shaking = evolving && age >= EAT_END && age < SHAKE_END;
+  const bool morphing = evolving && age >= SHAKE_END && age < MORPH_END;
+  const bool bursting = evolving && age >= MORPH_END && age < BURST_END;
+  uint8_t level = formLevel;
+  if (evolving && age < PET_REVEAL_MS) level = evolveFrom;
+  if (morphing) {
+    // Alterna cada vez mas rapido entre la forma vieja y la nueva.
+    const float u =
+        static_cast<float>(age - SHAKE_END) / (MORPH_END - SHAKE_END);
+    level = static_cast<int>(u * u * 12) % 2 ? formLevel : evolveFrom;
+  }
+  const bool egg = level == 1;
+  armWidth = level >= 4 ? 13 : 11;
+
   // Movimiento: respiracion, rebotes, saltos y sacudidas.
   float squash =
       sinf(t * (sleeping ? 1.5f : 3.2f)) * (sleeping ? 0.05f : 0.03f);
   float jump = 0;
   float shake = 0;
   const bool party =
-      (reaction == Reaction::FEED && age >= 1500) ||
+      (reaction == Reaction::FEED && age >= EAT_END) ||
+      (evolving && age >= BURST_END) ||
       (reaction == Reaction::NONE && activity == Activity::PARTY && !sleeping);
   if (reaction == Reaction::KEY) {
     squash += sinf(age / 320.0f * PI * 2) * 0.12f;
   } else if (party) {
     const float phase = fabsf(sinf(t * 6.5f));
-    jump = phase * 18;
+    jump = phase * (egg ? 8 : 18);
     squash = phase < 0.3f ? 0.14f : -0.06f;
+  } else if (shaking || morphing) {
+    shake = sinf(t * 50) *
+            (1.0f + 3.0f * (age - EAT_END) / (MORPH_END - EAT_END));
+  } else if (evolving) {
+    // Comiendo o dentro del destello: quieto.
   } else if (reaction == Reaction::LOVE) {
     shake = sinf(t * 10) * 4;
     jump = fabsf(sinf(t * 5)) * 6;
@@ -536,6 +806,9 @@ void petRender(uint32_t now, int16_t screenX, int16_t screenY,
   } else if (reaction == Reaction::WAKE) {
     jump = sinf(min<uint32_t>(age, 700) / 700.0f * PI) * 16;
     squash = -0.08f;
+  } else if (!sleeping && egg) {
+    // El huevo se tambalea de vez en cuando.
+    if (fmodf(t, 4.0f) < 0.8f) shake = sinf(t * 16) * 4;
   } else if (!sleeping && activity == Activity::IDLE) {
     // De vez en cuando da un salto.
     const float cycle = fmodf(t, 9.0f);
@@ -545,11 +818,13 @@ void petRender(uint32_t now, int16_t screenX, int16_t screenY,
       squash = 0.12f;
     }
   }
+  if (egg) squash *= 0.35f;
 
-  const float rx = BODY_RX * (1 + squash);
-  const float ry = BODY_RY * (1 - squash) * (sleeping ? 0.92f : 1.0f);
+  const float k = FORM_RX[level] / BODY_RX;  // separacion de la cara
+  const float rx = FORM_RX[level] * (1 + squash);
+  const float ry = FORM_RY[level] * (1 - squash) * (sleeping ? 0.92f : 1.0f);
   const float x = CENTER_X + shake;
-  const float y = BASE_Y + (BODY_RY - ry) - jump;
+  const float y = BASE_Y + (BODY_RY - ry) - jump;  // la base no se mueve
 
   // La mirada cambia sola; al teclear mira hacia el contenido.
   if (now >= nextLook) {
@@ -562,21 +837,13 @@ void petRender(uint32_t now, int16_t screenX, int16_t screenY,
   lookX += (targetX - lookX) * 0.35f;
   lookY += (targetY - lookY) * 0.35f;
 
-  uint16_t body = C_MINT;
-  uint16_t belly = C_MINT_LIGHT;
-  uint16_t outline = C_MINT_DARK;
+  Colors colors = {C_MINT, C_MINT_LIGHT, C_MINT_DARK};
   if (reaction == Reaction::ERROR) {
-    body = rgb(255, 150, 160);
-    belly = rgb(255, 215, 218);
-    outline = rgb(170, 60, 80);
+    colors = {rgb(255, 150, 160), rgb(255, 215, 218), rgb(170, 60, 80)};
   } else if (sleeping) {
-    body = rgb(110, 190, 220);
-    belly = rgb(190, 230, 245);
-    outline = rgb(50, 100, 140);
+    colors = {rgb(110, 190, 220), rgb(190, 230, 245), rgb(50, 100, 140)};
   } else if (hungry && reaction == Reaction::NONE) {
-    body = rgb(150, 205, 185);
-    belly = rgb(215, 235, 225);
-    outline = rgb(80, 125, 115);
+    colors = {rgb(150, 205, 185), rgb(215, 235, 225), rgb(80, 125, 115)};
   }
 
   Eyes eyes = Eyes::OPEN;
@@ -584,9 +851,15 @@ void petRender(uint32_t now, int16_t screenX, int16_t screenY,
   if (sleeping) {
     eyes = Eyes::SLEEP;
     mouth = Mouth::SMALL;
-  } else if (reaction == Reaction::FEED) {
-    eyes = age < 1500 ? Eyes::WIDE : Eyes::STAR;
-    mouth = age < 1500 ? Mouth::OPEN : Mouth::BIG;
+  } else if (eating) {
+    eyes = Eyes::WIDE;
+    mouth = Mouth::OPEN;
+  } else if (shaking || morphing) {
+    eyes = Eyes::BLINK;
+    mouth = Mouth::FLAT;
+  } else if (reaction == Reaction::FEED || evolving) {
+    eyes = Eyes::STAR;
+    mouth = Mouth::BIG;
   } else if (reaction == Reaction::LOVE) {
     eyes = Eyes::HAPPY;
     mouth = Mouth::BIG;
@@ -614,40 +887,73 @@ void petRender(uint32_t now, int16_t screenX, int16_t screenY,
 
   sprite->fillSprite(background);
 
-  // Piso y sombra, que se encoge al saltar.
-  sprite->fillEllipse(CENTER_X, 138, 62, 7, C_PANEL_HI);
-  const int shadow = static_cast<int>(rx * (1.0f - jump / 55.0f));
-  sprite->fillEllipse(x, 138, shadow, 5, C_DARK);
+  // Piso y sombra, que se encoge al saltar. La silueta no los lleva.
+  if (!morphing) {
+    sprite->fillEllipse(CENTER_X, 138, 62, 7, C_PANEL_HI);
+    const int shadow = static_cast<int>(rx * (1.0f - jump / 55.0f));
+    sprite->fillEllipse(x, 138, shadow, 5, C_DARK);
+  }
 
-  // Patas.
-  const float feetY = min(134.0f, y + ry - 1);
-  const float step = party ? sinf(t * 13) * 5 : 0;
-  sprite->fillEllipse(x - 19 - step, feetY, 14, 8, outline);
-  sprite->fillEllipse(x + 19 + step, feetY, 14, 8, outline);
-  sprite->fillEllipse(x - 19 - step, feetY - 1, 11, 5, body);
-  sprite->fillEllipse(x + 19 + step, feetY - 1, 11, 5, body);
+  const float faceY = egg ? y - 4 : y - 9;
+  if (egg) {
+    if (activity == Activity::SEARCH) {
+      drawAntenna(x, y - ry, t, colors.outline);
+    }
+    drawEgg(x, y, rx, ry, colors);
+  } else {
+    drawBackParts(level, x, y, rx, ry, t, party, colors);
 
-  drawAntenna(x + 6, y - ry, t, outline);
+    // Patas.
+    const float footW = level >= 4 ? 14 : 11, footH = level >= 4 ? 8 : 6;
+    const float feetY = min(134.0f, y + ry - 1);
+    const float step = party ? sinf(t * 13) * 5 : 0;
+    for (int side = -1; side <= 1; side += 2) {
+      const float footX = x + side * 19 * k + side * step;
+      sprite->fillEllipse(footX, feetY, footW, footH, colors.outline);
+      sprite->fillEllipse(footX, feetY - 1, footW - 3, footH - 3, colors.body);
+    }
 
-  // Cuerpo con volumen.
-  sprite->fillEllipse(x, y, rx + 3, ry + 3, outline);
-  sprite->fillEllipse(x, y, rx, ry, body);
-  sprite->fillEllipse(x, y + ry * 0.42f, rx * 0.66f, ry * 0.46f, belly);
-  sprite->fillEllipse(x - rx * 0.52f, y - ry * 0.56f, 8, 5, belly);
-  sprite->fillCircle(x - rx * 0.68f, y - ry * 0.32f, 2, belly);
+    // Con corona la moneda va mas arriba, salvo al saltar para no salirse.
+    const float lift = level >= 10 ? max(0.0f, 7.0f - jump) : 0.0f;
+    drawAntenna(x + 6, y - ry - lift, t, colors.outline);
+
+    // Cuerpo con volumen.
+    sprite->fillEllipse(x, y, rx + 3, ry + 3, colors.outline);
+    sprite->fillEllipse(x, y, rx, ry, colors.body);
+    sprite->fillEllipse(x, y + ry * 0.42f, rx * 0.66f, ry * 0.46f,
+                        colors.belly);
+    sprite->fillEllipse(x - rx * 0.52f, y - ry * 0.56f, 8, 5, colors.belly);
+    sprite->fillCircle(x - rx * 0.68f, y - ry * 0.32f, 2, colors.belly);
+  }
 
   // Cara.
-  const float faceY = y - 9;
-  drawEye(x - 16, faceY, eyes, t);
-  drawEye(x + 16, faceY, eyes, t);
-  if (!(hungry && reaction == Reaction::NONE)) {
-    sprite->fillEllipse(x - 29, faceY + 14, 6, 4, C_PINK);
-    sprite->fillEllipse(x + 29, faceY + 14, 6, 4, C_PINK);
+  if (!morphing) {
+    const float eyeGap = egg ? 12 : 16 * max(k, 0.85f);
+    drawEye(x - eyeGap, faceY, eyes, t);
+    drawEye(x + eyeGap, faceY, eyes, t);
+    if (!(hungry && reaction == Reaction::NONE)) {
+      sprite->fillEllipse(x - 29 * k, faceY + 14, 6 * k, 4, C_PINK);
+      sprite->fillEllipse(x + 29 * k, faceY + 14, 6 * k, 4, C_PINK);
+    }
+    drawMouth(x, faceY + 12, mouth, t);
   }
-  drawMouth(x, faceY + 12, mouth, t);
 
-  drawAccessory(x, y, rx, ry);
-  drawActivity(x, y, rx, t, body, outline);
+  if (!egg) {
+    drawAccessories(level, x, y, rx, ry);
+    Activity shown = activity;
+    if (reaction == Reaction::FEED || reaction == Reaction::LOVE) {
+      shown = Activity::PARTY;
+    }
+    if (evolving) {
+      shown = eating || party ? Activity::PARTY : Activity::IDLE;
+    }
+    if (sleeping) shown = Activity::IDLE;
+    // Brazos y objetos van a la misma altura en todas las formas.
+    drawActivity(shown, x, BASE_Y - jump, rx, t, colors.body, colors.outline);
+  }
+
+  if (morphing) whiten();
+  if (bursting) drawBurst(x, y, age - MORPH_END);
 
   // Con hambre piensa en monedas.
   if (hungry && !sleeping && reaction == Reaction::NONE &&
