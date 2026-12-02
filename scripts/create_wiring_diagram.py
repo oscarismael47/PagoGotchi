@@ -129,7 +129,7 @@ text(242, 945, "pantalla", 24, "#eeeeee", anchor="mm")
 
 tft_rows = [
     ("VCC", "3V3  J3-2", 13), ("GND", "GND  J3-1", 12),
-    ("CS", "GPIO 3  J3-14", 11), ("RESET", "3V3 (fijo)", 10),
+    ("CS", "GPIO 3  J3-14", 11), ("RESET", "RST  J2-7", 10),
     ("DC/RS", "GPIO 15 (arriba)", 9),
     ("SDI (MOSI)", "GPIO 16 (arriba)", 8), ("SCK", "GPIO 44  J2-5", 7),
     ("LED", "GPIO 43  J2-6", 6),
@@ -154,19 +154,19 @@ for name, target, y in touch_rows:
 # CS a GPIO 3 (J3-14).
 wire(BROWN, (560, pin_y(11)), (1040, pin_y(11)), (1040, pin_y(14)),
      (BOARD_LEFT, pin_y(14)))
-# RESET fijo a 3V3 (J3-3).
-wire(PINK, (560, pin_y(10)), (660, pin_y(10)), (660, pin_y(3)),
-     (BOARD_LEFT, pin_y(3)))
+# RESET al pin RST de la placa (J2-7): la pantalla se reinicia con el boton.
+wire(PINK, (560, pin_y(10)), (640, pin_y(10)), (640, 128), (1790, 128),
+     (1790, pin_y(7)), (BOARD_RIGHT, pin_y(7)))
 # DC y MOSI llegan a los contactos superiores GPIO 15 y 16 pasando por arriba.
 wire(PURPLE, (560, pin_y(9)), (960, pin_y(9)), (960, 246),
      (TOP_PADS[15], 246), (TOP_PADS[15], 274))
 wire(BLUE, (560, pin_y(8)), (910, pin_y(8)), (910, 216),
      (TOP_PADS[16], 216), (TOP_PADS[16], 274))
 # SCK rodea la placa por arriba hasta GPIO 44 (J2-5).
-wire(GREEN, (560, pin_y(7)), (860, pin_y(7)), (860, 150), (1710, 150),
+wire(GREEN, (560, pin_y(7)), (860, pin_y(7)), (860, 164), (1710, 164),
      (1710, pin_y(5)), (BOARD_RIGHT, pin_y(5)))
 # LED (brillo por PWM) rodea la placa por arriba hasta GPIO 43 (J2-6).
-wire(ORANGE, (560, pin_y(6)), (1070, pin_y(6)), (1070, 120), (1745, 120),
+wire(ORANGE, (560, pin_y(6)), (1070, pin_y(6)), (1070, 146), (1745, 146),
      (1745, pin_y(6)), (BOARD_RIGHT, pin_y(6)))
 wire(BLACK, (560, pin_y(12)), (700, pin_y(12)), (700, pin_y(1)),
      (BOARD_LEFT, pin_y(1)))
@@ -295,7 +295,7 @@ budget = [
     "Amplificador de radio: GPIO 2, 5, 7, 46",
     "OLED: 17, 18. Vext: 36 (activa Ve)",
     "Tactil: solo T_CS en GPIO 4; reemplaza al teclado",
-    "TFT: GPIO 3, 15, 16, 44, LED 43 (RESET a 3V3)",
+    "TFT: GPIO 3, 15, 16, 44, LED 43 (RESET a RST)",
     "Audio: GPIO 33, 47 y 48. Vin a 5V (con USB)",
     "CS de microSD en GPIO 21; LED (35) apagado.",
 ]

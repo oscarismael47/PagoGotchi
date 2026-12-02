@@ -360,7 +360,7 @@ El cableado y las instrucciones están en
 2. Calibrar el táctil tocando cuatro cruces y guardar el resultado en la memoria de la placa.
 3. Usar el táctil con todas las pantallas: tarjetas, filas, botones bajo el avatar, acariciar a Gotchi y un teclado numérico en pantalla para montos y teléfonos.
 4. Comprobar que leer el táctil no interrumpa la lectura de las animaciones en la microSD.
-5. Mover la pantalla a los GPIO 3 (CS), 15 (DC), 16 (MOSI) y 44 (SCK), con RESET a 3V3, para liberar el conector GNSS de la placa (GPIO 38 a 42) y dejarlo reservado para el GPS; actualizar el diagrama de conexiones.
+5. Mover la pantalla a los GPIO 3 (CS), 15 (DC), 16 (MOSI) y 44 (SCK), con RESET al pin RST de la placa, para liberar el conector GNSS de la placa (GPIO 38 a 42) y dejarlo reservado para el GPS; actualizar el diagrama de conexiones.
 
 **Resultado esperado:**
 

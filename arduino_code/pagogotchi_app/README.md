@@ -28,7 +28,7 @@ apagado. El alcance a distancia todavia no se ha medido.
 
 1. Cablea segun [el diagrama](../../hardware/diagrama_conexiones.png) y coloca
    la antena LoRa. La TFT usa los GPIO 3 (CS), 15 (DC), 16 (MOSI) y 44 (SCK), con RESET
-   fijo a 3V3 y el pin LED al GPIO 43 (brillo por PWM; el modulo lo maneja con
+   al pin RST de la placa (J2-7, se reinicia con el boton) y el pin LED al GPIO 43 (brillo por PWM; el modulo lo maneja con
    su transistor `Q1`): asi quedan libres los GPIO 38 a 42 del conector GNSS de la placa
    (GPS, `HAS_GPS`, aun sin firmware). El tactil comparte SCK, MOSI y MISO y
    solo agrega `T_CS` en el GPIO 4; deja `T_IRQ` sin conectar. Ya no hay teclado

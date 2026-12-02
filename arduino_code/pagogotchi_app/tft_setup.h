@@ -12,7 +12,7 @@
 // (2, 5, 7, 46) ni el USB (19, 20).
 #define TFT_MISO 6  // lo usa la microSD; no conectar SDO de la TFT
 #define TFT_CS 3
-#define TFT_RST -1  // RESET de la TFT fijo a 3V3: se reinicia por comando
+#define TFT_RST -1  // RESET de la TFT al pin RST de la placa; ademas se reinicia por comando
 #define TFT_DC 15
 #define TFT_MOSI 16
 #define TFT_SCLK 44
