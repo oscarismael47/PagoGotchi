@@ -1,7 +1,10 @@
 """Genera hardware/diagrama_conexiones.png (requiere Pillow).
 
-Los pines deben coincidir con arduino_code/pagogotchi_audio_test (pins.h y
-tft_setup.h) y con arduino_code/pagogotchi_app/config.h.
+Los pines deben coincidir con arduino_code/pagogotchi_app (config.h y
+tft_setup.h). El tactil reemplaza al teclado matricial: usa el GPIO 4 como CS y
+comparte SCK, MOSI y MISO con la TFT y la microSD. La TFT usa los GPIO 3, 15,
+16 y 44 para dejar libre el conector GNSS de la placa (GPIO 38 a 42), donde se
+enchufa el GPS (opcional, aun sin firmware).
 """
 
 from pathlib import Path
@@ -24,10 +27,7 @@ GREEN = "#2e7d32"
 PURPLE = "#6a1b9a"
 CYAN = "#00838f"
 OLIVE = "#827717"
-KEY_COLORS = {
-    1: "#5d4037", 2: "#e53935", 3: "#fb8c00", 4: "#c0a000",
-    5: "#43a047", 6: "#1e88e5", 7: "#8e24aa",
-}
+TOUCH_COLOR = "#00897b"
 LRC_COLOR, BCLK_COLOR, DIN_COLOR = "#6d4c41", "#3949ab", "#757575"
 
 # Pin del header -> nombre impreso. El pin 1 es el mas cercano al USB.
@@ -83,8 +83,8 @@ def pin_y(number):
 text(WIDTH / 2, 50, "PagoGotchi: diagrama de conexiones", 48, bold=True,
      anchor="mm")
 text(WIDTH / 2, 105,
-     "Heltec WiFi LoRa 32 V4 + TFT ILI9488 + microSD + teclado matricial"
-     " + audio MAX98357A",
+     "Heltec WiFi LoRa 32 V4 + TFT ILI9488 tactil + microSD + audio MAX98357A"
+     " + GPS (opcional)",
      28, "#444444", anchor="mm")
 
 # ------------------------------------------------------------------- Placa
@@ -100,16 +100,14 @@ text(1150, 1440, "PRG", 20, "white", True, "mm")
 text(1450, 1440, "RST", 20, "white", True, "mm")
 text(1150, 1497, "J3", 30, bold=True, anchor="mm")
 text(1450, 1497, "J2", 30, bold=True, anchor="mm")
-# Contactos superiores, sin pines: se sueldan.
+# Contactos superiores, sin pines (ya soldados): GPIO 15 (DC) y 16 (MOSI).
 TOP_PADS = {15: 1165, 16: 1220}
 for gpio, x in TOP_PADS.items():
     text(x, 298, str(gpio), 19, "white", True, "mm")
 
-used_j3 = {1: BLACK, 2: RED, 3: ORANGE, 7: GREEN, 8: BLUE, 9: PURPLE,
-           10: PINK, 11: BROWN, 14: KEY_COLORS[4], 15: KEY_COLORS[5], 17: CYAN}
-used_j2 = {1: BLACK, 2: RED, 3: RED, 5: KEY_COLORS[1], 6: KEY_COLORS[2],
-           11: KEY_COLORS[3], 12: LRC_COLOR, 13: BCLK_COLOR, 14: DIN_COLOR,
-           16: OLIVE}
+used_j3 = {1: BLACK, 2: RED, 3: ORANGE, 14: BROWN, 15: TOUCH_COLOR, 17: CYAN}
+used_j2 = {1: BLACK, 2: RED, 3: RED, 5: GREEN, 12: LRC_COLOR, 13: BCLK_COLOR,
+           14: DIN_COLOR, 16: OLIVE}
 
 for side, names, used in (("J3", J3, used_j3), ("J2", J2, used_j2)):
     left = side == "J3"
@@ -123,36 +121,67 @@ for side, names, used in (("J3", J3, used_j3), ("J2", J2, used_j2)):
              "lm" if left else "rm")
 
 # --------------------------------------------------------------------- TFT
-box(80, 505, 560, 1180, "#c62828", "#7f0000")
-text(100, 540, "TFT ILI9488 3.5\"", 30, "white", True)
-text(100, 575, "SPI 480 x 320", 22, "white")
+box(80, 505, 560, 1330, "#c62828", "#7f0000")
+text(100, 540, "TFT ILI9488 3.5\" tactil", 30, "white", True)
+text(100, 575, "SPI 480 x 320 + XPT2046", 22, "white")
 box(105, 830, 380, 1060, "#111111", "#ffcdd2")
 text(242, 945, "pantalla", 24, "#eeeeee", anchor="mm")
 
 tft_rows = [
     ("VCC", "3V3  J3-2", 13), ("GND", "GND  J3-1", 12),
-    ("CS", "GPIO 38", 11), ("RESET", "GPIO 39", 10), ("DC/RS", "GPIO 40", 9),
-    ("SDI (MOSI)", "GPIO 41", 8), ("SCK", "GPIO 42", 7),
+    ("CS", "GPIO 3  J3-14", 11), ("RESET", "3V3 (fijo)", 10),
+    ("DC/RS", "GPIO 15 (arriba)", 9),
+    ("SDI (MOSI)", "GPIO 16 (arriba)", 8), ("SCK", "GPIO 44  J2-5", 7),
     ("LED", "3V3  J3-3", 6),
 ]
 for name, target, row in tft_rows:
     y = pin_y(row)
     text(535, y - 11, name, 22, "white", True, "rm")
     text(535, y + 14, target, 17, "#ffcdd2", anchor="rm")
-text(100, 1115, "Sin conectar: SDO (MISO),", 20, "white")
-text(100, 1145, "pines T_* y pines SD_*", 20, "white")
+text(100, 1275, "Sin conectar: SDO (MISO),", 20, "white")
+text(100, 1305, "T_IRQ y pines SD_*", 20, "white")
 
-wire(BROWN, (560, pin_y(11)), (BOARD_LEFT, pin_y(11)))
-wire(PINK, (560, pin_y(10)), (BOARD_LEFT, pin_y(10)))
-wire(PURPLE, (560, pin_y(9)), (BOARD_LEFT, pin_y(9)))
-wire(BLUE, (560, pin_y(8)), (BOARD_LEFT, pin_y(8)))
-wire(GREEN, (560, pin_y(7)), (BOARD_LEFT, pin_y(7)))
+# Tactil XPT2046: comparte el bus; solo T_CS es propio. Las alturas no caen en
+# las de los pines de J3 para no encimarse con los hilos de la TFT.
+touch_rows = [
+    ("T_CLK", "GPIO 44 (con SCK)", 1125), ("T_DIN", "GPIO 16 (con SDI)", 1163),
+    ("T_DO", "GPIO 6 (con microSD)", 1201), ("T_CS", "GPIO 4  J3-15", 1239),
+]
+for name, target, y in touch_rows:
+    text(535, y, target, 17, "#ffcdd2", anchor="rm")
+    text(535 - 190, y, name, 21, "white", True, "rm")
+
+# CS a GPIO 3 (J3-14).
+wire(BROWN, (560, pin_y(11)), (1040, pin_y(11)), (1040, pin_y(14)),
+     (BOARD_LEFT, pin_y(14)))
+# RESET fijo a 3V3: se une al hilo naranja del LED.
+wire(PINK, (560, pin_y(10)), (660, pin_y(10)), (660, pin_y(6)))
+dot(660, pin_y(6), 13, PINK, "white")
+# DC y MOSI llegan a los contactos superiores GPIO 15 y 16 pasando por arriba.
+wire(PURPLE, (560, pin_y(9)), (960, pin_y(9)), (960, 246),
+     (TOP_PADS[15], 246), (TOP_PADS[15], 274))
+wire(BLUE, (560, pin_y(8)), (910, pin_y(8)), (910, 216),
+     (TOP_PADS[16], 216), (TOP_PADS[16], 274))
+# SCK rodea la placa por arriba hasta GPIO 44 (J2-5).
+wire(GREEN, (560, pin_y(7)), (860, pin_y(7)), (860, 150), (1710, 150),
+     (1710, pin_y(5)), (BOARD_RIGHT, pin_y(5)))
 wire(ORANGE, (560, pin_y(6)), (660, pin_y(6)), (660, pin_y(3)),
      (BOARD_LEFT, pin_y(3)))
 wire(BLACK, (560, pin_y(12)), (700, pin_y(12)), (700, pin_y(1)),
      (BOARD_LEFT, pin_y(1)))
 wire(RED, (560, pin_y(13)), (750, pin_y(13)), (750, pin_y(2)),
      (BOARD_LEFT, pin_y(2)))
+
+# Los tres hilos del bus se unen al hilo de la TFT ya existente (ver los
+# puntos grandes junto a la microSD); T_CS va solo a GPIO 4.
+wire(GREEN, (560, 1125), (860, 1125))
+wire(BLUE, (560, 1163), (910, 1163))
+wire(CYAN, (560, 1201), (810, 1201))
+wire(TOUCH_COLOR, (560, 1239), (780, 1239), (780, pin_y(15)),
+     (BOARD_LEFT, pin_y(15)))
+dot(860, 1125, 13, GREEN, "white")
+dot(910, 1163, 13, BLUE, "white")
+dot(810, 1201, 13, CYAN, "white")
 
 # ----------------------------------------------------------------- microSD
 SD_TOP = 1660
@@ -180,57 +209,19 @@ wire(RED, (sd_x["3V3"], SD_TOP), (sd_x["3V3"], 1610), (1605, 1610),
 dot(910, pin_y(8), 13, BLUE, "white")
 dot(860, pin_y(7), 13, GREEN, "white")
 
-# ----------------------------------------------------------------- Teclado
-KEY_LEFT = 1990
-KEY_TOP = 690
-box(KEY_LEFT, KEY_TOP, 2520, KEY_TOP + 650, "#212121", "#000000")
-text(2300, KEY_TOP + 40, "Teclado matricial 4x4", 30, "white", True, "mm")
-for row, keys in enumerate(["123A", "456B", "789C", "*0#D"]):
-    for col, key in enumerate(keys):
-        x = 2130 + col * 92
-        y = KEY_TOP + 100 + row * 105
-        unused = col == 3
-        box(x, y, x + 75, y + 82,
-            "#616161" if unused else "#1976d2", "#eeeeee", radius=10)
-        text(x + 37, y + 41, key, 34, "#9e9e9e" if unused else "white", True,
-             "mm")
-text(2300, KEY_TOP + 550, "Columna A-D: sin usar", 21, "#bdbdbd",
-     anchor="mm")
-text(2300, KEY_TOP + 600, "Numeros 1-8: hilos de la cinta", 21, "#bdbdbd",
-     anchor="mm")
-
-
-def key_y(wire_number):
-    return KEY_TOP + 103 + (8 - wire_number) * 62
-
-
-for number in range(1, 9):
-    y = key_y(number)
-    text(KEY_LEFT + 22, y, str(number), 26, "white", True, "lm")
-    detail = {1: "F1", 2: "F2", 3: "F3", 4: "F4", 5: "C1", 6: "C2", 7: "C3",
-              8: "n/c"}[number]
-    text(KEY_LEFT + 55, y, detail, 19, "#bdbdbd")
-
-
-def keypad_to_j2(number, header_pin, channel):
-    y = key_y(number)
-    wire(KEY_COLORS[number], (KEY_LEFT, y), (channel, y),
-         (channel, pin_y(header_pin)), (BOARD_RIGHT, pin_y(header_pin)))
-
-
-keypad_to_j2(3, 11, 1790)
-keypad_to_j2(2, 6, 1750)
-keypad_to_j2(1, 5, 1710)
-# Los hilos 4 y 5 llegan a J3 pasando por encima de la placa.
-wire(KEY_COLORS[5], (KEY_LEFT, key_y(5)), (1865, key_y(5)), (1865, 150),
-     (990, 150), (990, pin_y(15)), (BOARD_LEFT, pin_y(15)))
-wire(KEY_COLORS[4], (KEY_LEFT, key_y(4)), (1830, key_y(4)), (1830, 183),
-     (1040, 183), (1040, pin_y(14)), (BOARD_LEFT, pin_y(14)))
-# Los hilos 6 y 7 van soldados a los contactos superiores GPIO 15 y 16.
-wire(KEY_COLORS[6], (KEY_LEFT, key_y(6)), (1900, key_y(6)), (1900, 216),
-     (TOP_PADS[15], 216), (TOP_PADS[15], 274))
-wire(KEY_COLORS[7], (KEY_LEFT, key_y(7)), (1935, key_y(7)), (1935, 246),
-     (TOP_PADS[16], 246), (TOP_PADS[16], 274))
+# --------------------------------------------------------------------- GPS
+# Opcional y sin firmware todavia: se enchufa al conector GNSS de la placa con
+# su cable (GPIO 38 a 42, que la TFT ya no usa), sin cables sueltos.
+GPS_LEFT = 1990
+box(GPS_LEFT, 900, 2520, 1240, "#00695c", "#004d40")
+text(2255, 945, "Modulo GPS (opcional)", 30, "white", True, "mm")
+text(2255, 985, "se enchufa al conector GNSS", 22, "white", anchor="mm")
+text(2255, 1015, "de la placa, con su cable", 22, "white", anchor="mm")
+for index, line in enumerate([
+        "GPIO 39 GNSS_TX, 38 GNSS_RX, 40 Wake,",
+        "41 PPS, 42 RST; GPIO 34 = VGNSS_Ctrl",
+        "Aun sin firmware: pines reservados"]):
+    text(2255, 1075 + index * 32, line, 19, "#b2dfdb", anchor="mm")
 
 # ------------------------------------------------------------------- Audio
 # El modulo se dibuja como en hardware/MAX 98357A/image.png: bornera arriba
@@ -286,10 +277,10 @@ notes = [
     "Bocina solo a + y - ; ninguno va a GND.",
     "Antena LoRa puesta antes de transmitir.",
     "microSD a 3.3 V, nunca a 5 V. Tarjeta FAT32.",
-    "GPIO 41 y 42 llevan dos cables cada uno",
-    "(TFT y microSD); el punto grande es union.",
+    "GPIO 16 y 44 llevan varios cables (TFT, microSD",
+    "y tactil); el punto grande es union.",
     "Un cruce sin punto grande no es conexion.",
-    "No conectes un modulo GNSS.",
+    "GPS: conector GNSS de la placa (38-42), libre.",
 ]
 for index, line in enumerate(notes):
     text(85, 1590 + index * 35, line, 23)
@@ -302,12 +293,13 @@ budget = [
     "LoRa (interno): GPIO 8 a 14",
     "Amplificador de radio: GPIO 2, 5, 7, 46",
     "OLED: 17, 18. Vext: 36 (activa Ve)",
-    "GPIO 15 y 16: contactos superiores, soldados",
+    "Tactil: solo T_CS en GPIO 4; reemplaza al teclado",
+    "TFT: GPIO 3, 15, 16, 44 (RESET a 3V3)",
     "Audio: GPIO 33, 47 y 48. Vin a 5V (con USB)",
     "CS de microSD en GPIO 21; LED (35) apagado.",
 ]
 for index, line in enumerate(budget):
-    text(1775, 1590 + index * 35, line, 23)
+    text(1775, 1585 + index * 31, line, 23)
 
 OUTPUT.parent.mkdir(exist_ok=True)
 image.resize((WIDTH, HEIGHT), Image.LANCZOS).save(OUTPUT)

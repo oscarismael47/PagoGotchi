@@ -6,6 +6,7 @@
 #include "blit.h"
 #include "payments.h"
 #include "theme.h"
+#include "touch.h"
 
 namespace {
 
@@ -25,6 +26,31 @@ struct Hint {
   const char* key;
   const char* label;
 };
+
+// Zonas que responden al tacto, cada una con la tecla que equivale a tocarla.
+// Se reunen al dibujar la pantalla completa; las ultimas ganan, y el pie y el
+// teclado en pantalla se dibujan al final.
+struct Zone {
+  int16_t x, y, w, h;
+  char key;
+};
+
+constexpr uint8_t MAX_ZONES = 32;
+Zone zones[MAX_ZONES];
+uint8_t zoneCount = 0;
+bool collecting = false;
+
+void addZone(int16_t x, int16_t y, int16_t w, int16_t h, char key) {
+  if (!HAS_TOUCH || !collecting || zoneCount >= MAX_ZONES) return;
+  zones[zoneCount++] = {x, y, w, h, key};
+}
+
+// Teclado numerico en el panel de la mascota, bajo el globo de dialogo.
+constexpr int16_t NUMPAD_Y = PET_Y + 2;
+constexpr int16_t NUMPAD_STEP_X = 58;
+constexpr int16_t NUMPAD_STEP_Y = 47;
+constexpr int16_t NUMPAD_W = 52;
+constexpr int16_t NUMPAD_H = 44;
 
 // ---------------------------------------------------------------- Basicos
 
@@ -89,6 +115,9 @@ void bar(int16_t x, int16_t y, int16_t w, int16_t h, float ratio,
 void button(int16_t y, const char* label, bool enabled, uint16_t color) {
   card(CONTENT_X + 24, y, CONTENT_W - 48, 40, enabled ? color : C_PANEL_HI,
        enabled ? color : C_EDGE);
+  // La etiqueta empieza con la tecla; la deshabilitada tambien responde
+  // para que Gotchi explique por que no.
+  if (label[0] == '#') addZone(CONTENT_X + 24, y, CONTENT_W - 48, 40, '#');
   text(label, MID_X, y + 20, F_BOLD, enabled ? C_DARK : C_MUTED, MC_DATUM);
 }
 
@@ -377,7 +406,7 @@ void hintsFor(const AppState& state, Hint (&hints)[4]) {
       hints[1] = {"*", "Volver"};
       break;
     case Screen::SETTINGS:
-      hints[0] = {"1-7", "Cambiar"};
+      hints[0] = {HAS_TOUCH ? "1-8" : "1-7", "Cambiar"};
       hints[1] = {"*", "Volver"};
       break;
     case Screen::INFO:
@@ -393,12 +422,19 @@ void renderFooter(const AppState& state) {
   int16_t x = 10;
   for (const Hint& hint : hints) {
     if (!hint.key) continue;
+    const int16_t start = x;
     const int16_t keyWidth = canvas->textWidth(hint.key, 2) + 12;
     canvas->fillRoundRect(x, FOOTER_Y + 3, keyWidth, 18, 5, C_GOLD);
     tiny(hint.key, x + keyWidth / 2, FOOTER_Y + 13, C_DARK, MC_DATUM);
     x += keyWidth + 6;
     tiny(hint.label, x, FOOTER_Y + 13, C_MUTED);
     x += canvas->textWidth(hint.label, 2) + 18;
+    // El pie es angosto: la zona sube un poco y cubre tecla y texto. "1-7" no
+    // es una tecla y "Mantener" se resuelve manteniendo el dedo.
+    if (strlen(hint.key) == 1 && strncmp(hint.label, "Mantener", 8) != 0) {
+      addZone(start - 4, FOOTER_Y - 6, x - start, SCREEN_H - FOOTER_Y + 6,
+              hint.key[0]);
+    }
   }
 }
 
@@ -446,10 +482,48 @@ void renderStats(const AppState& state) {
   bar(x + 58, y + 23, 102, 9, levelProgress(paid), C_VIOLET);
 }
 
+bool numpadScreen(Screen screen) {
+  return HAS_TOUCH && (screen == Screen::QR_AMOUNT ||
+                       screen == Screen::PHONE_NUMBER ||
+                       screen == Screen::PHONE_AMOUNT);
+}
+
+// 1-9, borrar, 0 y OK: las mismas teclas que el teclado fisico (* y #).
+void renderNumpad(const AppState& state) {
+  const char keys[] = "123456789*0#";
+  const uint16_t accent = accentFor(state.screen);
+  for (uint8_t i = 0; i < 12; ++i) {
+    const int16_t x = PANEL_X + 6 + (i % 3) * NUMPAD_STEP_X;
+    const int16_t y = NUMPAD_Y + (i / 3) * NUMPAD_STEP_Y;
+    const char key = keys[i];
+    const uint16_t fill = key == '#'   ? accent
+                          : key == '*' ? C_PANEL_HI
+                                       : C_DARK;
+    card(x, y, NUMPAD_W, NUMPAD_H, fill, key == '#' ? accent : C_EDGE);
+    if (key == '#') {
+      text("OK", x + NUMPAD_W / 2, y + NUMPAD_H / 2, F_BOLD, C_DARK,
+           MC_DATUM);
+    } else if (key == '*') {
+      text("Borrar", x + NUMPAD_W / 2, y + NUMPAD_H / 2, F_SMALL, C_CORAL,
+           MC_DATUM);
+    } else {
+      text(String(key), x + NUMPAD_W / 2, y + NUMPAD_H / 2, F_TITLE, C_TEXT,
+           MC_DATUM);
+    }
+    addZone(x, y, NUMPAD_W, NUMPAD_H, key);
+  }
+}
+
 void renderPanel(const AppState& state) {
   card(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, C_PANEL, C_EDGE);
   renderBubble();
+  if (numpadScreen(state.screen)) {
+    renderNumpad(state);
+    return;
+  }
   renderStats(state);
+  // Tocar a Gotchi lo acaricia, como la tecla 0.
+  if (state.screen == Screen::HOME) addZone(PET_X, PET_Y, PET_W, PET_H, '0');
 }
 
 // El QR ocupa toda la altura a la izquierda para que cada modulo sea lo mas
@@ -497,6 +571,9 @@ void renderQrScreen(const AppState& state) {
     canvas->fillRoundRect(PANEL_X + 4, y - 9, 22, 18, 5, C_GOLD);
     tiny(hint.key, PANEL_X + 15, y + 1, C_DARK, MC_DATUM);
     tiny(hint.label, PANEL_X + 34, y + 1, C_TEXT);
+    if (strncmp(hint.label, "Mantener", 8) != 0) {
+      addZone(PANEL_X + 2, y - 10, PANEL_W - 4, 20, hint.key[0]);
+    }
     y += 20;
   }
 
@@ -590,6 +667,7 @@ void renderHome() {
     const int16_t y = CONTENT_Y + (i / 2) * 64;
     const int16_t offset = wide ? 72 : 0;  // centra el contenido
     card(x, y, wide ? CONTENT_W : 139, 58, C_PANEL, C_EDGE);
+    addZone(x, y, wide ? CONTENT_W : 139, 58, '1' + i);
     canvas->fillRoundRect(x + 2, y + 24, 4, 28, 2, colors[i]);
     drawIcon(icons[i], x + offset + 36, y + 31, colors[i]);
     canvas->fillCircle(x + 10, y + 10, 8, colors[i]);
@@ -779,6 +857,7 @@ void renderHistory(const AppState& state) {
     const Record& record = recordNewest(index);
     const int16_t y = CONTENT_Y + i * 50;
     card(CONTENT_X, y, CONTENT_W, 47, C_PANEL, C_EDGE);
+    addZone(CONTENT_X, y, CONTENT_W, 47, '1' + i);
     canvas->fillCircle(CONTENT_X + 18, y + 23, 11, C_GOLD);
     text(String(i + 1), CONTENT_X + 18, y + 23, F_BOLD, C_DARK, MC_DATUM);
     text(record.cents ? uiMoney(record.cents) : String("Libre"),
@@ -913,25 +992,30 @@ void renderSettings(const AppState& state) {
   const char* labels[] = {"Modo demo",         "Probar gateway",
                           "Revisar microSD",   "Informacion",
                           "Borrar datos demo", "Vigencia cobros",
-                          "Volumen"};
+                          "Volumen",           "Calibrar tactil"};
   const String values[] = {
       state.settings.demo ? "SI" : "NO",
       linkText(),
       storageReady() ? "OK" : "No hay",
       ">",
-      state.confirm == Confirm::CLEAR_DEMO ? "5 = Si" : "",
+      state.confirm == Confirm::CLEAR_DEMO ? "Toca otra vez" : "",
       String(state.settings.validMinutes) + " min",
       state.settings.volume ? String(state.settings.volume) + " de " +
                                   String(AUDIO_MAX_LEVEL)
-                            : String("Silencio")};
+                            : String("Silencio"),
+      touchCalibrated() ? "OK" : "Falta"};
+  // Las filas se reparten el alto disponible, sean 7 u 8.
+  constexpr int16_t STEP = CONTENT_H / SETTINGS_ROWS;
   for (int i = 0; i < SETTINGS_ROWS; ++i) {
-    const int16_t y = CONTENT_Y + i * 36;
+    const int16_t y = CONTENT_Y + i * STEP;
     const bool asking = i == 4 && state.confirm == Confirm::CLEAR_DEMO;
-    card(CONTENT_X, y, CONTENT_W, 33, C_PANEL, asking ? C_CORAL : C_EDGE);
-    canvas->fillCircle(CONTENT_X + 18, y + 16, 11, C_PINK);
-    text(String(i + 1), CONTENT_X + 18, y + 16, F_BOLD, C_DARK, MC_DATUM);
-    text(labels[i], CONTENT_X + 38, y + 16, F_SMALL, C_TEXT);
-    tiny(values[i], CONTENT_X + CONTENT_W - 10, y + 17,
+    card(CONTENT_X, y, CONTENT_W, STEP - 3, C_PANEL, asking ? C_CORAL : C_EDGE);
+    addZone(CONTENT_X, y, CONTENT_W, STEP - 3, '1' + i);
+    const int16_t middle = y + (STEP - 3) / 2;
+    canvas->fillCircle(CONTENT_X + 18, middle, 10, C_PINK);
+    text(String(i + 1), CONTENT_X + 18, middle, F_BOLD, C_DARK, MC_DATUM);
+    text(labels[i], CONTENT_X + 38, middle, F_SMALL, C_TEXT);
+    tiny(values[i], CONTENT_X + CONTENT_W - 10, middle + 1,
          asking ? C_CORAL : C_GOLD, MR_DATUM);
   }
 }
@@ -1050,14 +1134,31 @@ TFT_eSprite& uiCanvas() { return *canvas; }
 
 void uiDrawScreen(const AppState& state) {
   canvas->fillSprite(C_BG);
+  zoneCount = 0;
+  collecting = true;
   if (state.screen == Screen::QR_SHOW) {
     renderQrScreen(state);
-    return;
+  } else {
+    renderHeader(state);
+    renderContent(state);
+    renderPanel(state);
+    renderFooter(state);
   }
-  renderHeader(state);
-  renderContent(state);
-  renderPanel(state);
-  renderFooter(state);
+  collecting = false;
+}
+
+bool uiNumpadShown(Screen screen) { return numpadScreen(screen); }
+
+bool uiTouchKey(int16_t x, int16_t y, char& key) {
+  for (int i = zoneCount - 1; i >= 0; --i) {
+    const Zone& zone = zones[i];
+    if (x >= zone.x && x < zone.x + zone.w && y >= zone.y &&
+        y < zone.y + zone.h) {
+      key = zone.key;
+      return true;
+    }
+  }
+  return false;
 }
 
 void uiFlush() { flushArea(0, 0, SCREEN_W, SCREEN_H); }
@@ -1087,6 +1188,7 @@ void uiDrawHeader(const AppState& state) {
 
 void uiDrawStats(const AppState& state) {
   if (state.screen == Screen::QR_SHOW) return;  // ahi van las teclas
+  if (numpadScreen(state.screen)) return;       // ahi va el teclado
   renderStats(state);
   flushArea(PANEL_X + 2, PET_Y + PET_H + 3, PANEL_W - 4, 34);
 }

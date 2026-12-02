@@ -1,5 +1,5 @@
 // PagoGotchi: mascota virtual para gestionar cobros.
-// Heltec WiFi LoRa 32 V4 + TFT ILI9488 + teclado matricial + microSD +
+// Heltec WiFi LoRa 32 V4 + TFT ILI9488 tactil (o teclado matricial) + microSD +
 // amplificador MAX98357A.
 // Los cobros se piden por LoRa a pagogotchi_gateway; no usa Wi-Fi.
 #include <TFT_eSPI.h>
@@ -15,18 +15,24 @@
 #include "splash.h"
 #include "storage.h"
 #include "theme.h"
+#include "touch.h"
 #include "transfer.h"
 #include "ui.h"
 
 #if !ARDUINO_USB_CDC_ON_BOOT
-#error "Activa USB CDC On Boot: los GPIO 43 y 44 los usa el teclado."
+#error "Activa USB CDC On Boot: el GPIO 44 ya no es el puerto serie UART."
 #endif
 #ifndef BOARD_HAS_PSRAM
 #error "Activa la PSRAM (opcion PSRAM=enabled): la pantalla la necesita."
 #endif
-#if TFT_CS != 38 || TFT_MISO != 6
+#if TFT_CS != 3 || TFT_MISO != 6
 #error "TFT_eSPI no esta usando tft_setup.h de esta carpeta."
 #endif
+#ifndef TOUCH_CS
+#error "Falta TOUCH_CS en tft_setup.h."
+#endif
+static_assert(TOUCH_CS == TOUCH_CS_PIN, "TOUCH_CS y TOUCH_CS_PIN deben coincidir.");
+static_assert(!HAS_KEYPAD, "La TFT usa los pines del teclado: sin teclado.");
 
 constexpr uint32_t SATIETY_STEP_MS = 20000;
 constexpr uint8_t SATIETY_PER_PAYMENT = 35;
@@ -182,9 +188,15 @@ void refreshSummary(bool paid = false) {
   if (paid && level > previous) startEvolution(previous, level);
 }
 
+// En las pantallas de captura el panel de la mascota lleva el teclado en
+// pantalla.
+bool petVisible(Screen screen) { return !uiNumpadShown(screen); }
+
 void redraw() {
   uiDrawScreen(state);
-  petRender(millis(), PET_X, PET_Y, C_PANEL, &uiCanvas(), false);
+  if (petVisible(state.screen)) {
+    petRender(millis(), PET_X, PET_Y, C_PANEL, &uiCanvas(), false);
+  }
   uiFlush();
 }
 
@@ -438,7 +450,9 @@ void keyAmount(char key) {
       state.confirm = Confirm::FREE_AMOUNT;
       confirmSince = millis();
       audioPlay(Sfx::ASK);
-      say("Monto libre? Pulsa # otra vez", CONFIRM_TIMEOUT_MS);
+      say(HAS_TOUCH ? "Monto libre? Toca OK otra vez"
+                     : "Monto libre? Pulsa # otra vez",
+          CONFIRM_TIMEOUT_MS);
       return;
     }
   }
@@ -533,7 +547,7 @@ void keySettings(char key) {
         confirmSince = millis();
         redraw();
         audioPlay(Sfx::ASK);
-        say("Pulsa 5 para borrar");
+        say("Toca otra vez para borrar");
       } else {
         state.confirm = Confirm::NONE;
         const bool ok = storageClearDemo();
@@ -563,6 +577,12 @@ void keySettings(char key) {
       audioSetVolume(state.settings.volume);
       redraw();
       audioPlay(Sfx::SAVED);  // para oir el nuevo nivel
+      break;
+    case '8':
+      if (!HAS_TOUCH) break;
+      touchCalibrate();
+      redraw();
+      say(touchCalibrated() ? "Tactil calibrado!" : "No hubo toques", 3500);
       break;
     case '*':
       go(Screen::HOME);
@@ -707,6 +727,24 @@ void onKey(const KeyEvent& event) {
     petReact(Reaction::KEY);
   }
   handleKey(event.key);
+}
+
+// Un toque equivale a la tecla de lo que hay en ese punto. Mantener el dedo
+// sobre una tecla * regresa al inicio, como mantenerla en el teclado.
+void onTouch(const TouchEvent& touch) {
+  char key;
+  if (!uiTouchKey(touch.x, touch.y, key)) {
+    // Un toque en vacio solo despierta a Gotchi.
+    lastKeyAt = millis();
+    if (!touch.hold && petSleeping()) {
+      petSetSleeping(false);
+      audioPlay(Sfx::WAKE);
+      petReact(Reaction::WAKE);
+      say("Ya desperte!");
+    }
+    return;
+  }
+  onKey({key, touch.hold});
 }
 
 // ------------------------------------------------- Resultados del gateway
@@ -1004,7 +1042,7 @@ void updatePet(uint32_t now) {
     uiSetBubble("Zzz...", true);
     bubbleUntil = 0;
   }
-  if (now - lastPetFrame >= PET_FRAME_MS) {
+  if (now - lastPetFrame >= PET_FRAME_MS && petVisible(state.screen)) {
     lastPetFrame = now;
     const uint32_t started = millis();
     petRender(now, PET_X, PET_Y, C_PANEL, nullptr, true);
@@ -1057,7 +1095,9 @@ void sendCanvas() {
 }
 
 void sendScreenshot() {
-  petRender(millis(), PET_X, PET_Y, C_PANEL, &uiCanvas(), false);
+  if (petVisible(state.screen)) {
+    petRender(millis(), PET_X, PET_Y, C_PANEL, &uiCanvas(), false);
+  }
   sendCanvas();
 }
 
@@ -1091,7 +1131,9 @@ void sendPreviews() {
     uiSetBubble("Vista previa", false);
     uiDrawScreen(sample);
     petSetActivity(activityFor(screen));
-    petRender(millis(), PET_X, PET_Y, C_PANEL, &uiCanvas(), false);
+    if (petVisible(screen)) {
+      petRender(millis(), PET_X, PET_Y, C_PANEL, &uiCanvas(), false);
+    }
     sendCanvas();
   }
   state = saved;
@@ -1233,7 +1275,8 @@ void previewEvolution() {
 // H = mantener *, S = captura, V = vistas de ejemplo, ? = estado,
 // T = probar el protocolo LoRa sin llamar a Pey, A = siguiente sonido,
 // E = siguiente evolucion de prueba, P = animacion de cobro sin cobrar,
-// F = recibir un archivo de la mascota.
+// F = recibir un archivo de la mascota, C = calibrar el tactil,
+// X<x>,<y> = simular un toque.
 void processSerialInput() {
   if (!Serial.available()) return;
   const char c = Serial.read();
@@ -1266,6 +1309,30 @@ void processSerialInput() {
       say("Recibiendo archivos...", 5000);
     }
     transferReceive(allowed);
+  } else if (c == 'C' && HAS_TOUCH && state.screen == Screen::HOME) {
+    // Calibra el tactil; con un cobro en curso no se permite.
+    if (!chargesBusy()) {
+      lastKeyAt = millis();
+      touchCalibrate();
+      redraw();
+    }
+  } else if (c == 'Z' && HAS_TOUCH) {
+    // Diagnostico: lecturas crudas del XPT2046 durante 12 s (toca la pantalla).
+    for (uint32_t end = millis() + 12000; millis() < end; delay(250)) {
+      uint16_t rx = 0, ry = 0;
+      const uint16_t z = tft.getTouchRawZ();
+      tft.getTouchRaw(&rx, &ry);
+      Serial.printf("TOUCHRAW z=%u x=%u y=%u\n", z, rx, ry);
+    }
+  } else if (c == 'X' && HAS_TOUCH) {
+    // Simula un toque: X<x>,<y>. Sirve para probar las zonas sin dedo.
+    Serial.setTimeout(100);
+    const int x = Serial.parseInt();
+    const int y = Serial.parseInt();
+    char key = 0;
+    const bool found = uiTouchKey(x, y, key);
+    Serial.printf("TOQUE %d,%d -> %c\n", x, y, found ? key : '-');
+    if (found) onKey({key, false});
   } else if (c == 'S') {
     sendScreenshot();
   } else if (c == 'V' && state.screen == Screen::HOME) {
@@ -1274,7 +1341,7 @@ void processSerialInput() {
     Serial.printf(
         "STATE screen=%u demo=%d amount=%lu records=%u sd=%d enlace=%u "
         "heap=%lu psram=%lu fps=%u cuadro_ms=%lu audio=%d vol=%u "
-        "semana=%u meta=%u simulado=%d\n",
+        "semana=%u meta=%u simulado=%d tactil=%d z=%u\n",
         static_cast<unsigned>(state.screen), state.settings.demo,
         static_cast<unsigned long>(state.amount),
         static_cast<unsigned>(recordCount()), storageReady(),
@@ -1283,7 +1350,8 @@ void processSerialInput() {
         static_cast<unsigned long>(ESP.getFreePsram()), petFps,
         static_cast<unsigned long>(petFrameMs), audioReady(),
         state.settings.volume, state.summary.weekCount,
-        state.summary.weekGoal, netSimulated());
+        state.summary.weekGoal, netSimulated(), touchCalibrated(),
+        touchPressure());
   }
 }
 
@@ -1308,6 +1376,7 @@ void setup() {
 
   tft.init();
   tft.setRotation(1);
+  if (HAS_TOUCH) touchBegin(tft);  // despues de girar la pantalla
   if (!uiBegin(tft) || !petBegin(tft)) {
     tft.fillScreen(C_BG);
     tft.setTextColor(C_CORAL, C_BG);
@@ -1328,6 +1397,9 @@ void setup() {
   petSetLevel(petLevel(paid), petAura(paid));
   audioPlay(Sfx::HELLO);
   splashRun(tft, netBegin);
+  // La primera vez pide tocar las esquinas; si no hay toques se rinde y no
+  // vuelve a preguntar (Ajustes 8 o la tecla C del puerto serie lo repiten).
+  if (HAS_TOUCH && !touchCalibrated()) touchCalibrate(true);
 
   refreshSummary();
   petSetHungry(isHungry());
@@ -1344,6 +1416,8 @@ void loop() {
   updateSelfTest();
   KeyEvent event;
   if (keypadPoll(event)) onKey(event);
+  TouchEvent touch;
+  if (touchPoll(touch)) onTouch(touch);
   processSerialInput();
 
   updateCharges();

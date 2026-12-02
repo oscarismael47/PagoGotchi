@@ -67,6 +67,8 @@ void keypadTask(void*) {
 }  // namespace
 
 void keypadBegin() {
+  // Sin teclado, sus pines son del tactil y del GPS: no se tocan.
+  if (!HAS_KEYPAD) return;
   for (uint8_t pin : KEYPAD_ROW_PINS) pinMode(pin, INPUT);
   for (uint8_t pin : KEYPAD_COL_PINS) pinMode(pin, INPUT_PULLUP);
   events = xQueueCreate(QUEUE_SIZE, sizeof(KeyEvent));

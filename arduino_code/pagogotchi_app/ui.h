@@ -21,3 +21,9 @@ void uiSetBubble(const char* text, bool show);
 void uiAnimate(const AppState& state, uint32_t now, uint32_t screenAge);
 
 String uiMoney(uint64_t cents);
+
+// Tacto. uiTouchKey da la tecla de lo que hay en ese punto de la pantalla
+// dibujada. En las pantallas de captura el panel de la mascota se vuelve un
+// teclado numerico, y la mascota no se dibuja ahi.
+bool uiTouchKey(int16_t x, int16_t y, char& key);
+bool uiNumpadShown(Screen screen);

@@ -84,21 +84,23 @@ Cancelar un cobro en PagoGotchi no lo anula en Pey.
 |---|---|---|
 | Heltec ESP32 LoRa 32 V4 | Controlador de PagoGotchi, con radio SX1262 | En uso |
 | Segunda Heltec ESP32 LoRa 32 V4 | Gateway: LoRa a Wi-Fi, con estado en su OLED | En uso |
-| TFT ILI9488 de 3.5", 480 x 320, SPI | Pantalla; sin touch utilizable | En uso |
-| Teclado matricial 4x4 | Entrada de datos; no se usa la columna A-D | En uso |
+| TFT ILI9488 de 3.5" táctil (XPT2046), 480 x 320, SPI | Pantalla y entrada de datos | Por probar |
+| Teclado matricial 4x4 | Entrada anterior; el táctil usa uno de sus pines | Reemplazado por el táctil |
+| Módulo GPS (conector GNSS de la placa) | Ubicación y hora; pines reservados, sin firmware | Pendiente |
 | Módulo lector microSD (3.3 V) | Registro de cobros | En uso |
 | Amplificador MAX98357A y bocina | Avisos sonoros, con volumen ajustable | En uso |
 | ESP32-WROOM-32 | Primeras pruebas de interfaz | Reemplazada por la Heltec |
 
 ### Conexiones
 
-![Diagrama de conexiones de la Heltec con la TFT, la microSD, el teclado y el amplificador de audio](hardware/diagrama_conexiones.png)
+![Diagrama de conexiones de la Heltec con la TFT táctil, la microSD, el amplificador de audio y el GPS opcional](hardware/diagrama_conexiones.png)
 
 Conecta con la placa apagada. La microSD se alimenta solo con 3.3 V y comparte
-el bus SPI con la pantalla. Dos columnas del teclado van soldadas a los
-contactos superiores GPIO 15 y 16
-([cómo hacerlo](arduino_code/pagogotchi_audio_test/README.md#cableado)). El gateway
-no lleva conexiones: solo antena y alimentación.
+el bus SPI con la pantalla. El táctil comparte ese bus y solo agrega T_CS en el
+GPIO 4. La pantalla usa los GPIO 3, 15, 16 y 44 (los del teclado, que ya no
+se conecta) para dejar libre el conector GNSS de la placa, donde se enchufa el
+GPS opcional. El gateway no lleva
+conexiones: solo antena y alimentación.
 
 ## Inicio rápido
 

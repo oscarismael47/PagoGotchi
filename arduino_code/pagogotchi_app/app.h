@@ -30,7 +30,7 @@ enum class Confirm : uint8_t { NONE, PAID, CANCEL, CLEAR_DEMO, FREE_AMOUNT };
 
 constexpr uint8_t ROWS_PER_PAGE = 5;
 constexpr uint8_t REPORT_PAGES = 3;
-constexpr uint8_t SETTINGS_ROWS = 7;
+constexpr uint8_t SETTINGS_ROWS = HAS_TOUCH ? 8 : 7;  // la 8 calibra el tactil
 
 struct AppState {
   Screen screen = Screen::HOME;

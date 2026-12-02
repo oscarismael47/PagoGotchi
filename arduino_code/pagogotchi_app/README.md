@@ -1,7 +1,7 @@
 # PagoGotchi: tu mascota de cobros
 
-Aplicacion para la Heltec ESP32 LoRa 32 V4 con TFT ILI9488, teclado matricial y
-microSD. Gotchi, la mascota, acompana cada pantalla: come monedas al cobrar, sube
+Aplicacion para la Heltec ESP32 LoRa 32 V4 con TFT ILI9488 tactil (o teclado
+matricial) y microSD. Gotchi, la mascota, acompana cada pantalla: come monedas al cobrar, sube
 de nivel, se duerme y pide cobros cuando tiene hambre. No usa Wi-Fi: pide el QR
 por LoRa a traves de una segunda Heltec, el
 [gateway](../pagogotchi_gateway/README.md), que lo comunica con el
@@ -27,8 +27,11 @@ apagado. El alcance a distancia todavia no se ha medido.
 ## Preparacion
 
 1. Cablea segun [el diagrama](../../hardware/diagrama_conexiones.png) y coloca
-   la antena LoRa. Las columnas 2 y 3 del teclado van en los GPIO 15 y 16
-   (soldados); con el cableado anterior (47 y 48) no responden. El amplificador
+   la antena LoRa. La TFT usa los GPIO 3 (CS), 15 (DC), 16 (MOSI) y 44 (SCK), con RESET
+   fijo a 3V3: asi quedan libres los GPIO 38 a 42 del conector GNSS de la placa
+   (GPS, `HAS_GPS`, aun sin firmware). El tactil comparte SCK, MOSI y MISO y
+   solo agrega `T_CS` en el GPIO 4; deja `T_IRQ` sin conectar. Ya no hay teclado
+   (`HAS_KEYPAD` debe ser `false`: sus pines son de la TFT). El amplificador
    MAX98357A se conecta como indica
    [`pagogotchi_audio_test`](../pagogotchi_audio_test/README.md), que sirve para
    revisar el cableado.
@@ -46,13 +49,25 @@ apagado. El alcance a distancia todavia no se ha medido.
 arduino-cli compile --upload --fqbn "Heltec-esp32:esp32:heltec_wifi_lora_32_V4:CDCOnBoot=cdc,PSRAM=enabled" --port COM7 arduino_code/pagogotchi_app
 ```
 
-`USB CDC On Boot` (el teclado usa 43 y 44) y `PSRAM` (para la pantalla) son
+`USB CDC On Boot` (el GPIO 44 ya no es del puerto serie UART) y `PSRAM` (para la pantalla) son
 obligatorios. Usa la particion por defecto: en `Huge APP` no existe el lugar
 donde la libreria de Heltec guarda la licencia.
 
+## Tactil
+
+Cada toque equivale a una tecla: tocar una tarjeta del inicio abre ese menu,
+tocar una fila del historial o de ajustes la abre, tocar a Gotchi lo acaricia y
+las etiquetas del pie (`#`, `*`, `0`) son botones. Mantener el dedo sobre un
+boton `*` vuelve al inicio. En las pantallas de monto y telefono el panel de
+Gotchi se cambia por un teclado numerico en pantalla (la mascota no se dibuja
+ahi). La primera vez pide tocar cuatro cruces; si en 10 s no hay toques lo omite
+y no vuelve a preguntar. Se repite en Ajustes 8 (**Calibrar tactil**) o con `C`
+por serie. `X<x>,<y>` por serie simula un toque y `?` informa `tactil=` y `z=`.
+Sin tactil ni teclado, `HAS_TOUCH` en `false` quita el teclado en pantalla.
+
 ## Teclado
 
-`#` confirma, `*` borra o regresa y mantener `*` vuelve al inicio (excepto con
+(Solo con `HAS_KEYPAD`.) `#` confirma, `*` borra o regresa y mantener `*` vuelve al inicio (excepto con
 un cobro en curso). El pie de cada pantalla indica las teclas disponibles.
 
 | Menu | Que hace |
@@ -270,4 +285,5 @@ las pruebas.
 | `lora_link.cpp` | Radio (identico en el gateway) |
 | `storage.cpp` | microSD y ajustes |
 | `keypad.cpp` | Teclado |
+| `touch.cpp` | Tactil XPT2046: lectura, toque sostenido y calibracion |
 | `audio.cpp` | Sonidos por I2S |

@@ -8,8 +8,42 @@
 constexpr uint8_t SD_CS_PIN = 21;  // reset de la OLED, que no se usa aqui
 constexpr uint8_t BOARD_LED_PIN = 35;  // LED de la placa: se deja apagado
 constexpr uint32_t SD_FREQUENCY = 4000000;
+
+// Entradas. El panel tactil (XPT2046) comparte el bus SPI de la TFT (SCK 44,
+// MOSI 16, MISO 6) y solo agrega su CS en el GPIO 4. La TFT ocupa ahora los
+// pines que eran del teclado (3, 15, 16 y 44), asi que el teclado ya no puede
+// conectarse: HAS_KEYPAD debe seguir en false (keypad.cpp queda como
+// referencia).
+constexpr bool HAS_TOUCH = true;
+constexpr bool HAS_KEYPAD = false;
+constexpr uint8_t TOUCH_CS_PIN = 4;  // igual que TOUCH_CS en tft_setup.h
 constexpr uint8_t KEYPAD_ROW_PINS[4] = {44, 43, 34, 3};
 constexpr uint8_t KEYPAD_COL_PINS[3] = {4, 15, 16};  // 15 y 16 van soldados
+
+constexpr bool usesKeypadPin(uint8_t pin) {
+  for (uint8_t used : KEYPAD_ROW_PINS) {
+    if (used == pin) return true;
+  }
+  for (uint8_t used : KEYPAD_COL_PINS) {
+    if (used == pin) return true;
+  }
+  return false;
+}
+
+// Modulo GPS en el conector GNSS de la placa (cable de 8 pines; GPIO 38 a 42,
+// libres porque la TFT ya no los usa). Todavia no hay firmware: los pines estan
+// reservados. Segun el pinout de Heltec: GNSS_TX en 39, GNSS_RX en 38, Wake 40,
+// PPS 41, RST 42 y VGNSS_Ctrl en 34 (energia del modulo). Verifica el sentido
+// de RX y TX con tu modulo antes de usarlo.
+constexpr bool HAS_GPS = false;
+constexpr int8_t GPS_RX_PIN = 39;  // recibe el TX del modulo
+constexpr int8_t GPS_TX_PIN = 38;  // envia al RX del modulo
+constexpr int8_t GPS_WAKE_PIN = 40;
+constexpr int8_t GPS_PPS_PIN = 41;
+constexpr int8_t GPS_RST_PIN = 42;
+constexpr int8_t GPS_POWER_PIN = 34;  // VGNSS_Ctrl
+constexpr uint32_t GPS_BAUD = 9600;
+
 // Amplificador MAX98357A (I2S).
 constexpr int8_t AUDIO_LRC_PIN = 33;
 constexpr int8_t AUDIO_BCLK_PIN = 47;

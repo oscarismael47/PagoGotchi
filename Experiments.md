@@ -350,3 +350,20 @@ PagoGotchi avisa con sonidos las teclas, el QR listo, el pago confirmado, los er
 
 El cableado y las instrucciones están en
 [`arduino_code/pagogotchi_audio_test`](./arduino_code/pagogotchi_audio_test/README.md).
+
+### Duodécima prueba. Pantalla táctil y reserva para GPS
+
+**Objetivo:** Reemplazar el teclado por una TFT ILI9488 con panel táctil XPT2046 y reservar los pines del módulo GPS sin perder la microSD, el audio ni la radio LoRa.
+
+**Actividades:**
+1. Conectar T_CLK, T_DIN y T_DO a los mismos GPIO 42, 41 y 6 que la TFT y la microSD, y T_CS al GPIO 4 (antes una columna del teclado). T_IRQ queda sin conectar.
+2. Calibrar el táctil tocando cuatro cruces y guardar el resultado en la memoria de la placa.
+3. Usar el táctil con todas las pantallas: tarjetas, filas, botones del pie, acariciar a Gotchi y un teclado numérico en pantalla para montos y teléfonos.
+4. Comprobar que leer el táctil no interrumpa la lectura de las animaciones en la microSD.
+5. Mover la pantalla a los GPIO 3 (CS), 15 (DC), 16 (MOSI) y 44 (SCK), con RESET a 3V3, para liberar el conector GNSS de la placa (GPIO 38 a 42) y dejarlo reservado para el GPS; actualizar el diagrama de conexiones.
+
+**Resultado esperado:**
+
+Todo el flujo de cobro se maneja con el dedo. El GPS queda documentado en el diagrama para conectarlo después.
+
+**Resultado obtenido (01/12/2026):** el código compila (51 % del programa, 13 % de memoria dinámica) y el diagrama quedó actualizado. Todavía no se probó en la placa: falta recablear la pantalla a los pines nuevos, y después la calibración, la precisión de los toques, el teclado en pantalla y la convivencia con la microSD. El GPS no tiene firmware.
