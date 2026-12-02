@@ -22,14 +22,8 @@ const GFXfont* const F_HUGE = &FreeSansBold24pt7b;
 
 constexpr int16_t MID_X = CONTENT_X + CONTENT_W / 2;
 
-struct Hint {
-  const char* key;
-  const char* label;
-};
-
-// Zonas que responden al tacto, cada una con la tecla que equivale a tocarla.
-// Se reunen al dibujar la pantalla completa; las ultimas ganan, y el pie y el
-// teclado en pantalla se dibujan al final.
+// Zonas que responden al tacto, cada una con la tecla interna que ejecuta.
+// Se reunen al dibujar la pantalla completa; las ultimas ganan.
 struct Zone {
   int16_t x, y, w, h;
   char key;
@@ -48,9 +42,9 @@ void addZone(int16_t x, int16_t y, int16_t w, int16_t h, char key) {
 // Teclado numerico en el panel de la mascota, bajo el globo de dialogo.
 constexpr int16_t NUMPAD_Y = PET_Y + 2;
 constexpr int16_t NUMPAD_STEP_X = 58;
-constexpr int16_t NUMPAD_STEP_Y = 47;
+constexpr int16_t NUMPAD_STEP_Y = 42;
 constexpr int16_t NUMPAD_W = 52;
-constexpr int16_t NUMPAD_H = 44;
+constexpr int16_t NUMPAD_H = 38;
 
 // ---------------------------------------------------------------- Basicos
 
@@ -115,9 +109,8 @@ void bar(int16_t x, int16_t y, int16_t w, int16_t h, float ratio,
 void button(int16_t y, const char* label, bool enabled, uint16_t color) {
   card(CONTENT_X + 24, y, CONTENT_W - 48, 40, enabled ? color : C_PANEL_HI,
        enabled ? color : C_EDGE);
-  // La etiqueta empieza con la tecla; la deshabilitada tambien responde
-  // para que Gotchi explique por que no.
-  if (label[0] == '#') addZone(CONTENT_X + 24, y, CONTENT_W - 48, 40, '#');
+  // La deshabilitada tambien responde para que Gotchi explique por que no.
+  addZone(CONTENT_X + 24, y, CONTENT_W - 48, 40, '#');
   text(label, MID_X, y + 20, F_BOLD, enabled ? C_DARK : C_MUTED, MC_DATUM);
 }
 
@@ -279,7 +272,7 @@ void drawSignal() {
                                  : 1;
   for (int i = 0; i < 4; ++i) {
     const int h = 5 + i * 4;
-    canvas->fillRect(420 + i * 6, 26 - h, 4, h, i < bars ? color : C_EDGE);
+    canvas->fillRect(384 + i * 6, 26 - h, 4, h, i < bars ? color : C_EDGE);
   }
 }
 
@@ -312,129 +305,172 @@ void renderHeader(const AppState& state) {
   }
 
   if (state.settings.demo) {
-    chip(300, 17, 54, "DEMO", C_CORAL, C_DARK);
+    chip(262, 17, 54, "DEMO", C_CORAL, C_DARK);
   } else if (netSimulated()) {
-    chip(300, 17, 54, "SIMUL", C_GOLD, C_DARK);
+    chip(262, 17, 54, "SIMUL", C_GOLD, C_DARK);
   }
-  chip(362, 17, 48, "Nv " + String(petLevel(state.summary.paidCount)), C_VIOLET,
+  chip(324, 17, 48, "Nv " + String(petLevel(state.summary.paidCount)), C_VIOLET,
        C_DARK);
 
   drawSignal();
 
   const uint16_t sdColor = storageReady() ? C_MINT : C_CORAL;
-  canvas->fillRoundRect(452, 7, 18, 21, 3, sdColor);
-  canvas->fillTriangle(452, 7, 457, 7, 452, 12, C_PANEL);
-  tiny("SD", 461, 20, C_DARK, MC_DATUM);
+  const int16_t sdX = 414;
+  canvas->fillRoundRect(sdX, 7, 18, 21, 3, sdColor);
+  canvas->fillTriangle(sdX, 7, sdX + 5, 7, sdX, 12, C_PANEL);
+  tiny("SD", sdX + 9, 20, C_DARK, MC_DATUM);
+
+  // Ajustes: en todas las pantallas con encabezado, arriba a la derecha.
+  {
+    constexpr int16_t GX = 442, GY = 3, GS = 32;
+    const int16_t cx = GX + GS / 2, cy = GY + GS / 2;
+    for (int i = 0; i < 8; ++i) {
+      const float a = i * PI / 4;
+      canvas->fillCircle(cx + cosf(a) * 9, cy + sinf(a) * 9, 2, C_PINK);
+    }
+    canvas->fillCircle(cx, cy, 8, C_PINK);
+    canvas->fillCircle(cx, cy, 3, C_PANEL);
+    if (state.screen != Screen::SETTINGS) {
+      addZone(GX - 4, 0, GS + 8, HEADER_H, 'G');
+    }
+  }
 }
 
-// -------------------------------------------------------------------- Pie
+// ---------------------------------------------------------------- Botones
 
-void hintsFor(const AppState& state, Hint (&hints)[4]) {
+// Botones bajo la mascota. `key` es la tecla interna que ejecutan; 'H' vuelve
+// al inicio. Nunca se dibuja: el usuario solo ve la etiqueta.
+enum class Look : uint8_t { MAIN, PLAIN, DANGER };
+
+struct Action {
+  const char* label;
+  char key;
+  Look look;
+};
+
+constexpr uint8_t MAX_ACTIONS = 4;
+
+void actionsFor(const AppState& state, Action (&actions)[MAX_ACTIONS]) {
   switch (state.screen) {
     case Screen::HOME:
-      hints[0] = {"1-7", "Abrir"};
-      hints[1] = {"0", "Acariciar a Gotchi"};
       break;
     case Screen::QR_AMOUNT:
-      hints[0] = {"#", state.kind == PayType::LINK ? "Crear" : "Generar QR"};
-      hints[1] = {"*", "Borrar"};
-      hints[2] = {"*", "Mantener: inicio"};
+    case Screen::PHONE_NUMBER:
+    case Screen::PHONE_AMOUNT:
+      actions[0] = {"Inicio", 'H', Look::PLAIN};
       break;
     case Screen::QR_WAIT:
-      hints[0] = {"*", "Cancelar"};
+      actions[0] = {"Cancelar", '*', Look::DANGER};
       break;
     case Screen::QR_SHOW:
       if (state.confirm == Confirm::PAID) {
-        hints[0] = {"#", "Si, ya me pagaron"};
-        hints[1] = {"*", "No, volver"};
+        actions[0] = {"Si, pagaron", '#', Look::MAIN};
+        actions[1] = {"No, volver", '*', Look::PLAIN};
       } else if (state.confirm == Confirm::CANCEL) {
-        hints[0] = {"*", "Si, cancelar"};
-        hints[1] = {"#", "No, volver"};
+        actions[0] = {"Si, cancelar", '*', Look::DANGER};
+        actions[1] = {"No, volver", '#', Look::PLAIN};
       } else {
-        hints[0] = {"#", "Pagado a mano"};
-        hints[1] = {"0", "Dejar pendiente"};
-        hints[2] = {"*", "Cancelar"};
+        actions[0] = {"Ya pagado", '#', Look::MAIN};
+        actions[1] = {"Pendiente", '0', Look::PLAIN};
+        actions[2] = {"Cancelar", '*', Look::DANGER};
       }
       break;
     case Screen::PHONE_WAIT:
       if (state.confirm == Confirm::CANCEL) {
-        hints[0] = {"0", "Si, cancelar"};
-        hints[1] = {"*", "No, volver"};
+        actions[0] = {"Si, cancelar", '0', Look::DANGER};
+        actions[1] = {"No, volver", '*', Look::PLAIN};
       } else {
-        hints[0] = {"#", "Consultar ya"};
-        hints[1] = {"*", "Dejar pendiente"};
-        hints[2] = {"0", "Cancelar"};
+        actions[0] = {"Pendiente", '*', Look::PLAIN};
+        actions[1] = {"Cancelar", '0', Look::DANGER};
       }
       break;
     case Screen::SYNC:
-      hints[0] = {"#", "Repetir"};
-      hints[1] = {"*", "Inicio"};
+      if (state.syncBusy) {
+        actions[0] = {"Cancelar", '*', Look::DANGER};
+      } else if (!state.syncOk) {
+        actions[0] = {"Repetir", '#', Look::MAIN};
+        actions[1] = {"Inicio", '*', Look::PLAIN};
+      } else {
+        actions[0] = {"Inicio", '*', Look::PLAIN};
+      }
       break;
     case Screen::SUCCESS:
-      hints[0] = {"#", "Otro cobro"};
-      hints[1] = {"*", "Inicio"};
-      break;
-    case Screen::PHONE_NUMBER:
-    case Screen::PHONE_AMOUNT:
-      hints[0] = {"#", "Siguiente"};
-      hints[1] = {"*", "Borrar / volver"};
+      actions[0] = {"Otro cobro", '#', Look::MAIN};
+      actions[1] = {"Inicio", '*', Look::PLAIN};
       break;
     case Screen::PHONE_CONFIRM:
-      hints[0] = {"#", "Enviar"};
-      hints[1] = {"*", "Volver"};
+      actions[0] = {"Volver", '*', Look::PLAIN};
       break;
-    case Screen::HISTORY:
-      hints[0] = {"1-5", "Ver"};
-      hints[1] = {"#", "Mas"};
-      hints[2] = {"*", "Volver"};
+    case Screen::HISTORY: {
+      uint8_t n = 0;
+      if (recordCount() > ROWS_PER_PAGE) {
+        actions[n++] = {"Mas", '#', Look::MAIN};
+      }
+      actions[n] = {"Inicio", '*', Look::PLAIN};
       break;
+    }
     case Screen::RECORD: {
       const Record* record = recordById(state.recordId);
       uint8_t n = 0;
       if (record && record->status != PayStatus::PAID && record->peyId[0]) {
-        hints[n++] = {"#", "Consultar Pey"};
+        actions[n++] = {"Consultar", '#', Look::MAIN};
       }
       if (record && record->status == PayStatus::PENDING) {
-        hints[n++] = {"1", "Pagado"};
-        hints[n++] = {"0", "Cancelar"};
+        actions[n++] = {"Pagado", '1', Look::PLAIN};
+        actions[n++] = {"Cancelar", '0', Look::DANGER};
       }
-      hints[n] = {"*", "Volver"};
+      actions[n] = {"Volver", '*', Look::PLAIN};
       break;
     }
     case Screen::REPORTS:
-      hints[0] = {"#", "Siguiente"};
-      hints[1] = {"*", "Volver"};
+      actions[0] = {"Siguiente", '#', Look::MAIN};
+      actions[1] = {"Inicio", '*', Look::PLAIN};
       break;
     case Screen::SETTINGS:
-      hints[0] = {HAS_TOUCH ? "1-8" : "1-7", "Cambiar"};
-      hints[1] = {"*", "Volver"};
+      actions[0] = {"Inicio", '*', Look::PLAIN};
       break;
     case Screen::INFO:
-      hints[0] = {"*", "Volver"};
+      actions[0] = {"Volver", '*', Look::PLAIN};
       break;
   }
 }
 
-void renderFooter(const AppState& state) {
-  Hint hints[4] = {};
-  hintsFor(state, hints);
-  canvas->fillRect(0, FOOTER_Y, SCREEN_W, SCREEN_H - FOOTER_Y, C_DARK);
-  int16_t x = 10;
-  for (const Hint& hint : hints) {
-    if (!hint.key) continue;
-    const int16_t start = x;
-    const int16_t keyWidth = canvas->textWidth(hint.key, 2) + 12;
-    canvas->fillRoundRect(x, FOOTER_Y + 3, keyWidth, 18, 5, C_GOLD);
-    tiny(hint.key, x + keyWidth / 2, FOOTER_Y + 13, C_DARK, MC_DATUM);
-    x += keyWidth + 6;
-    tiny(hint.label, x, FOOTER_Y + 13, C_MUTED);
-    x += canvas->textWidth(hint.label, 2) + 18;
-    // El pie es angosto: la zona sube un poco y cubre tecla y texto. "1-7" no
-    // es una tecla y "Mantener" se resuelve manteniendo el dedo.
-    if (strlen(hint.key) == 1 && strncmp(hint.label, "Mantener", 8) != 0) {
-      addZone(start - 4, FOOTER_Y - 6, x - start, SCREEN_H - FOOTER_Y + 6,
-              hint.key[0]);
+// Reparte los botones en el area: uno o dos van en una fila; tres o cuatro, en
+// dos filas (el tercero ocupa todo el ancho).
+void renderActions(const AppState& state, int16_t x, int16_t y, int16_t w,
+                   int16_t h) {
+  Action actions[MAX_ACTIONS] = {};
+  actionsFor(state, actions);
+  uint8_t count = 0;
+  while (count < MAX_ACTIONS && actions[count].label) ++count;
+  if (!count) return;
+
+  constexpr int16_t GAP = 4;
+  const uint8_t rows = count <= 2 ? 1 : 2;
+  const int16_t rowH = (h - (rows - 1) * GAP) / rows;
+  const int16_t halfW = (w - GAP) / 2;
+  for (uint8_t i = 0; i < count; ++i) {
+    const uint8_t row = count <= 2 ? 0 : i / 2;
+    const bool full = count == 1 || (count == 3 && i == 2);
+    const int16_t bx = full ? x : x + (i % 2) * (halfW + GAP);
+    const int16_t bw = full ? w : halfW;
+    const int16_t by = y + row * (rowH + GAP);
+    const Action& action = actions[i];
+    const uint16_t fill = action.look == Look::MAIN ? C_GOLD : C_PANEL_HI;
+    const uint16_t edge = action.look == Look::MAIN     ? C_GOLD
+                          : action.look == Look::DANGER ? C_CORAL
+                                                        : C_EDGE;
+    const uint16_t ink = action.look == Look::MAIN     ? C_DARK
+                         : action.look == Look::DANGER ? C_CORAL
+                                                       : C_TEXT;
+    card(bx, by, bw, rowH, fill, edge);
+    canvas->setFreeFont(F_SMALL);
+    if (canvas->textWidth(action.label) <= bw - 8) {
+      text(action.label, bx + bw / 2, by + rowH / 2, F_SMALL, ink, MC_DATUM);
+    } else {
+      tiny(action.label, bx + bw / 2, by + rowH / 2 + 1, ink, MC_DATUM);
     }
+    addZone(bx, by, bw, rowH, action.key);
   }
 }
 
@@ -488,29 +524,24 @@ bool numpadScreen(Screen screen) {
                        screen == Screen::PHONE_AMOUNT);
 }
 
-// 1-9, borrar, 0 y OK: las mismas teclas que el teclado fisico (* y #).
+// Digitos del 1 al 9, Borrar y 0 (el 0 ocupa dos columnas). Confirmar es el
+// boton grande del contenido.
 void renderNumpad(const AppState& state) {
-  const char keys[] = "123456789*0#";
-  const uint16_t accent = accentFor(state.screen);
-  for (uint8_t i = 0; i < 12; ++i) {
+  (void)state;
+  const char keys[] = "123456789*0";
+  for (uint8_t i = 0; i < 11; ++i) {
+    const char key = keys[i];
     const int16_t x = PANEL_X + 6 + (i % 3) * NUMPAD_STEP_X;
     const int16_t y = NUMPAD_Y + (i / 3) * NUMPAD_STEP_Y;
-    const char key = keys[i];
-    const uint16_t fill = key == '#'   ? accent
-                          : key == '*' ? C_PANEL_HI
-                                       : C_DARK;
-    card(x, y, NUMPAD_W, NUMPAD_H, fill, key == '#' ? accent : C_EDGE);
-    if (key == '#') {
-      text("OK", x + NUMPAD_W / 2, y + NUMPAD_H / 2, F_BOLD, C_DARK,
-           MC_DATUM);
-    } else if (key == '*') {
-      text("Borrar", x + NUMPAD_W / 2, y + NUMPAD_H / 2, F_SMALL, C_CORAL,
-           MC_DATUM);
+    const int16_t w = key == '0' ? NUMPAD_STEP_X + NUMPAD_W : NUMPAD_W;
+    card(x, y, w, NUMPAD_H, key == '*' ? C_PANEL_HI : C_DARK, C_EDGE);
+    if (key == '*') {
+      text("Borrar", x + w / 2, y + NUMPAD_H / 2, F_SMALL, C_CORAL, MC_DATUM);
     } else {
-      text(String(key), x + NUMPAD_W / 2, y + NUMPAD_H / 2, F_TITLE, C_TEXT,
+      text(String(key), x + w / 2, y + NUMPAD_H / 2, F_TITLE, C_TEXT,
            MC_DATUM);
     }
-    addZone(x, y, NUMPAD_W, NUMPAD_H, key);
+    addZone(x, y, w, NUMPAD_H, key);
   }
 }
 
@@ -519,11 +550,18 @@ void renderPanel(const AppState& state) {
   renderBubble();
   if (numpadScreen(state.screen)) {
     renderNumpad(state);
+    renderActions(state, PANEL_X + 6, NUMPAD_Y + 4 * NUMPAD_STEP_Y + 2,
+                  PANEL_W - 12, 36);
     return;
   }
-  renderStats(state);
-  // Tocar a Gotchi lo acaricia, como la tecla 0.
-  if (state.screen == Screen::HOME) addZone(PET_X, PET_Y, PET_W, PET_H, '0');
+  if (state.screen == Screen::HOME) {
+    renderStats(state);
+    // Tocar a Gotchi lo acaricia.
+    addZone(PET_X, PET_Y, PET_W, PET_H, '0');
+  } else {
+    renderActions(state, PANEL_X + 6, PET_Y + PET_H + 5, PANEL_W - 12,
+                  PANEL_Y + PANEL_H - (PET_Y + PET_H + 5) - 6);
+  }
 }
 
 // El QR ocupa toda la altura a la izquierda para que cada modulo sea lo mas
@@ -563,25 +601,13 @@ void renderQrScreen(const AppState& state) {
   card(PANEL_X, PANEL_Y, PANEL_W, 212, C_PANEL, C_EDGE);
   renderBubble();
 
-  Hint hints[4] = {};
-  hintsFor(state, hints);
-  int16_t y = 268;
-  for (const Hint& hint : hints) {
-    if (!hint.key) continue;
-    canvas->fillRoundRect(PANEL_X + 4, y - 9, 22, 18, 5, C_GOLD);
-    tiny(hint.key, PANEL_X + 15, y + 1, C_DARK, MC_DATUM);
-    tiny(hint.label, PANEL_X + 34, y + 1, C_TEXT);
-    if (strncmp(hint.label, "Mantener", 8) != 0) {
-      addZone(PANEL_X + 2, y - 10, PANEL_W - 4, 20, hint.key[0]);
-    }
-    y += 20;
-  }
+  renderActions(state, PANEL_X + 6, 258, PANEL_W - 12, 56);
 
   if (state.confirm == Confirm::PAID) {
     card(10, 106, AREA_W - 20, 108, C_PANEL, C_MINT);
     text("Revisa tu banco", AREA_MID, 129, F_TITLE, C_MINT, MC_DATUM);
     tiny("Pey aun no lo ha confirmado.", AREA_MID, 156, C_TEXT, MC_DATUM);
-    text("# = Ya me pagaron", AREA_MID, 186, F_BOLD, C_GOLD, MC_DATUM);
+    text("Toca \"Si, pagaron\"", AREA_MID, 186, F_BOLD, C_GOLD, MC_DATUM);
   } else if (state.confirm == Confirm::CANCEL) {
     card(10, 106, AREA_W - 20, 108, C_PANEL, C_CORAL);
     text("Cancelar cobro?", AREA_MID, 129, F_TITLE, C_CORAL, MC_DATUM);
@@ -589,7 +615,7 @@ void renderQrScreen(const AppState& state) {
              ? "El QR sigue pagable hasta vencer."
              : "Pey no permite anularlo.",
          AREA_MID, 156, C_TEXT, MC_DATUM);
-    text("* = Si, cancelar", AREA_MID, 188, F_BOLD, C_GOLD, MC_DATUM);
+    text("Toca \"Si, cancelar\"", AREA_MID, 188, F_BOLD, C_GOLD, MC_DATUM);
   }
 }
 
@@ -653,30 +679,27 @@ void drawIcon(uint8_t index, int16_t x, int16_t y, uint16_t color) {
 
 // --------------------------------------------------------------- Pantallas
 
-// Siete accesos en dos columnas; el ultimo ocupa todo el ancho.
+// Seis accesos en dos columnas; Ajustes esta en el encabezado.
 void renderHome() {
-  const char* first[] = {"Cobro",    "Por",       "Enlace", "Historial",
-                         "Reportes", "Conciliar", "Ajustes"};
-  const char* second[] = {"QR", "telefono", "de pago", "", "", "", ""};
-  const uint8_t icons[] = {0, 1, 6, 2, 4, 7, 5};
-  const uint16_t colors[] = {C_MINT,   C_SKY, C_CORAL, C_GOLD,
-                             C_ORANGE, C_SKY, C_PINK};
-  for (uint8_t i = 0; i < 7; ++i) {
-    const bool wide = i == 6;
+  const char* first[] = {"Cobro", "Por", "Enlace", "Historial", "Reportes",
+                         "Conciliar"};
+  const char* second[] = {"QR", "telefono", "de pago", "", "", ""};
+  const uint8_t icons[] = {0, 1, 6, 2, 4, 7};
+  const uint16_t colors[] = {C_MINT, C_SKY, C_CORAL, C_GOLD, C_ORANGE, C_SKY};
+  constexpr int16_t CARD_H = 85, STEP = 91;
+  for (uint8_t i = 0; i < 6; ++i) {
     const int16_t x = CONTENT_X + (i % 2) * 145;
-    const int16_t y = CONTENT_Y + (i / 2) * 64;
-    const int16_t offset = wide ? 72 : 0;  // centra el contenido
-    card(x, y, wide ? CONTENT_W : 139, 58, C_PANEL, C_EDGE);
-    addZone(x, y, wide ? CONTENT_W : 139, 58, '1' + i);
-    canvas->fillRoundRect(x + 2, y + 24, 4, 28, 2, colors[i]);
-    drawIcon(icons[i], x + offset + 36, y + 31, colors[i]);
-    canvas->fillCircle(x + 10, y + 10, 8, colors[i]);
-    tiny(String(i + 1), x + 10, y + 11, C_DARK, MC_DATUM);
+    const int16_t y = CONTENT_Y + (i / 2) * STEP;
+    const int16_t mid = y + CARD_H / 2;
+    card(x, y, 139, CARD_H, C_PANEL, C_EDGE);
+    addZone(x, y, 139, CARD_H, '1' + i);
+    canvas->fillRoundRect(x + 2, mid - 14, 4, 28, 2, colors[i]);
+    drawIcon(icons[i], x + 36, mid, colors[i]);
     if (second[i][0]) {
-      text(first[i], x + 59, y + 20, F_BOLD, C_TEXT);
-      text(second[i], x + 59, y + 40, F_BOLD, C_TEXT);
+      text(first[i], x + 59, mid - 10, F_BOLD, C_TEXT);
+      text(second[i], x + 59, mid + 10, F_BOLD, C_TEXT);
     } else {
-      text(first[i], x + offset + 59, y + 29, F_BOLD, C_TEXT);
+      text(first[i], x + 59, mid, F_BOLD, C_TEXT);
     }
   }
 }
@@ -687,10 +710,10 @@ void renderAmountEntry(const AppState& state) {
   fitted(uiMoney(state.amount), MID_X, 116, CONTENT_W - 40,
          state.amount ? C_GOLD : C_MUTED);
   const bool qr = state.screen == Screen::QR_AMOUNT;
-  const char* label = qr && state.kind == PayType::LINK ? "#  Crear enlace"
-                      : qr && !state.amount            ? "#  Monto libre"
-                      : qr                             ? "#  Generar QR"
-                                                       : "#  Siguiente";
+  const char* label = qr && state.kind == PayType::LINK ? "Crear enlace"
+                      : qr && !state.amount            ? "Monto libre"
+                      : qr                             ? "Generar QR"
+                                                       : "Siguiente";
   // Un QR admite monto libre: lo escribe quien paga.
   const bool enabled =
       state.amount > 0 || (qr && state.kind == PayType::QR);
@@ -707,7 +730,7 @@ void renderPhoneEntry(const AppState& state) {
     canvas->fillCircle(MID_X - 90 + i * 20, 176, 5,
                        i < length ? accentFor(state.screen) : C_EDGE);
   }
-  button(204, "#  Siguiente",
+  button(204, "Siguiente",
          length == PHONE_DIGITS, accentFor(state.screen));
 }
 
@@ -781,7 +804,7 @@ void renderPhoneConfirm(const AppState& state) {
   text("Solicitud de cobro", MID_X, 66, F_BOLD, C_MUTED, MC_DATUM);
   fitted(uiMoney(state.amount), MID_X, 112, CONTENT_W - 30, C_GOLD);
   text(phoneText(state.phone, false), MID_X, 154, F_TITLE, C_TEXT, MC_DATUM);
-  button(194, "#  Enviar solicitud", true, C_SKY);
+  button(194, "Enviar solicitud", true, C_SKY);
   tiny("Llegara al celular por CoDi.", MID_X, 252, C_TEXT, MC_DATUM);
   tiny("Vigencia: " +
            String(max<int>(6, state.settings.validMinutes)) + " min",
@@ -806,7 +829,7 @@ void renderPhoneWait(const AppState& state) {
   if (state.confirm == Confirm::CANCEL) {
     card(CONTENT_X + 10, 184, CONTENT_W - 20, 56, C_DARK, C_CORAL);
     tiny("Pey no permite retirarla.", MID_X, 199, C_TEXT, MC_DATUM);
-    text("0 = Marcar cancelada", MID_X, 222, F_BOLD, C_GOLD, MC_DATUM);
+    text("Toca \"Si, cancelar\"", MID_X, 222, F_BOLD, C_GOLD, MC_DATUM);
   }
 }
 
@@ -822,7 +845,8 @@ void renderSync(const AppState& state) {
   if (!state.syncOk) {
     text("No se pudo", MID_X, 140, F_TITLE, C_CORAL, MC_DATUM);
     tiny(state.syncError, MID_X, 172, C_TEXT, MC_DATUM);
-    tiny("# para intentar de nuevo", MID_X, 200, C_MUTED, MC_DATUM);
+    tiny("Toca Repetir para intentar de nuevo", MID_X, 200, C_MUTED,
+         MC_DATUM);
     return;
   }
   const char* labels[] = {"Pendientes ya pagados", "Pagos nuevos",
@@ -848,7 +872,7 @@ void emptyList(const char* title, const char* detail) {
 
 void renderHistory(const AppState& state) {
   if (!recordCount()) {
-    emptyList("Sin cobros todavia", "Pulsa * y haz el primero");
+    emptyList("Sin cobros todavia", "Haz el primero desde el inicio");
     return;
   }
   for (uint8_t i = 0; i < ROWS_PER_PAGE; ++i) {
@@ -858,13 +882,13 @@ void renderHistory(const AppState& state) {
     const int16_t y = CONTENT_Y + i * 50;
     card(CONTENT_X, y, CONTENT_W, 47, C_PANEL, C_EDGE);
     addZone(CONTENT_X, y, CONTENT_W, 47, '1' + i);
-    canvas->fillCircle(CONTENT_X + 18, y + 23, 11, C_GOLD);
-    text(String(i + 1), CONTENT_X + 18, y + 23, F_BOLD, C_DARK, MC_DATUM);
+    canvas->fillRoundRect(CONTENT_X + 2, y + 8, 4, 31, 2,
+                          statusColor(record.status));
     text(record.cents ? uiMoney(record.cents) : String("Libre"),
-         CONTENT_X + 38, y + 15, F_BOLD, C_TEXT);
+         CONTENT_X + 16, y + 15, F_BOLD, C_TEXT);
     String detail = String(payTypeName(record.type)) + "  " +
                     dateText(record.epoch);
-    tiny(detail, CONTENT_X + 38, y + 34, C_MUTED);
+    tiny(detail, CONTENT_X + 16, y + 34, C_MUTED);
     chip(CONTENT_X + CONTENT_W - 82, y + 15, 74, statusLabel(record.status),
          statusColor(record.status), C_DARK);
     if (!record.saved) {
@@ -1012,9 +1036,8 @@ void renderSettings(const AppState& state) {
     card(CONTENT_X, y, CONTENT_W, STEP - 3, C_PANEL, asking ? C_CORAL : C_EDGE);
     addZone(CONTENT_X, y, CONTENT_W, STEP - 3, '1' + i);
     const int16_t middle = y + (STEP - 3) / 2;
-    canvas->fillCircle(CONTENT_X + 18, middle, 10, C_PINK);
-    text(String(i + 1), CONTENT_X + 18, middle, F_BOLD, C_DARK, MC_DATUM);
-    text(labels[i], CONTENT_X + 38, middle, F_SMALL, C_TEXT);
+    canvas->fillRoundRect(CONTENT_X + 2, y + 6, 4, STEP - 15, 2, C_PINK);
+    text(labels[i], CONTENT_X + 16, middle, F_SMALL, C_TEXT);
     tiny(values[i], CONTENT_X + CONTENT_W - 10, middle + 1,
          asking ? C_CORAL : C_GOLD, MR_DATUM);
   }
@@ -1142,7 +1165,6 @@ void uiDrawScreen(const AppState& state) {
     renderHeader(state);
     renderContent(state);
     renderPanel(state);
-    renderFooter(state);
   }
   collecting = false;
 }
@@ -1187,8 +1209,7 @@ void uiDrawHeader(const AppState& state) {
 }
 
 void uiDrawStats(const AppState& state) {
-  if (state.screen == Screen::QR_SHOW) return;  // ahi van las teclas
-  if (numpadScreen(state.screen)) return;       // ahi va el teclado
+  if (state.screen != Screen::HOME) return;  // en las demas van los botones
   renderStats(state);
   flushArea(PANEL_X + 2, PET_Y + PET_H + 3, PANEL_W - 4, 34);
 }

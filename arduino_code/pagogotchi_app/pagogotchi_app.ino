@@ -428,7 +428,7 @@ void keyHome(char key) {
       say(isHungry() ? "Gracias... y un cobrito?" : "Jiji! Te quiero");
       break;
     default:
-      say("Elige del 1 al 7");
+      say("Toca una opcion");
       break;
   }
 }
@@ -450,9 +450,7 @@ void keyAmount(char key) {
       state.confirm = Confirm::FREE_AMOUNT;
       confirmSince = millis();
       audioPlay(Sfx::ASK);
-      say(HAS_TOUCH ? "Monto libre? Toca OK otra vez"
-                     : "Monto libre? Pulsa # otra vez",
-          CONFIRM_TIMEOUT_MS);
+      say("Monto libre? Toca OK otra vez", CONFIRM_TIMEOUT_MS);
       return;
     }
   }
@@ -729,9 +727,10 @@ void onKey(const KeyEvent& event) {
   handleKey(event.key);
 }
 
-// Un toque equivale a la tecla de lo que hay en ese punto. Mantener el dedo
-// sobre una tecla * regresa al inicio, como mantenerla en el teclado.
+// Un toque ejecuta lo que hay en ese punto; el boton Inicio usa la tecla 'H'.
+// Mantener el dedo no hace nada especial.
 void onTouch(const TouchEvent& touch) {
+  if (touch.hold) return;
   char key;
   if (!uiTouchKey(touch.x, touch.y, key)) {
     // Un toque en vacio solo despierta a Gotchi.
@@ -744,7 +743,21 @@ void onTouch(const TouchEvent& touch) {
     }
     return;
   }
-  onKey({key, touch.hold});
+  if (key == 'H') {
+    onKey({'*', true});  // Inicio
+  } else if (key == 'G') {
+    // Engrane del encabezado: abre Ajustes salvo con un cobro en curso.
+    lastKeyAt = millis();
+    if (watching() || state.screen == Screen::QR_WAIT || state.syncBusy) {
+      say("Termina o cancela primero");
+    } else {
+      audioPlay(Sfx::KEY);
+      chargesCancel();
+      go(Screen::SETTINGS);
+    }
+  } else {
+    onKey({key, false});
+  }
 }
 
 // ------------------------------------------------- Resultados del gateway
@@ -965,7 +978,7 @@ void updateBubble(uint32_t now) {
                  : String("Nada pendiente!");
       break;
     case 2:
-      line = "Pulsa 0 y acariciame";
+      line = "Tocame y te acaricio";
       break;
     case 3:
       line = "Hoy: " + String(state.summary.todayCount) + " cobros";

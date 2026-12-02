@@ -80,19 +80,18 @@ constexpr uint32_t SLEEP_AFTER_MS = 60000;
 constexpr uint32_t PET_FRAME_MS = 66;
 
 // Pantalla 480 x 320: encabezado, contenido a la izquierda, mascota a la
-// derecha y pie con las teclas disponibles.
+// derecha; bajo la mascota van los botones de cada pantalla.
 constexpr int16_t SCREEN_W = 480;
 constexpr int16_t SCREEN_H = 320;
 constexpr int16_t HEADER_H = 36;
-constexpr int16_t FOOTER_Y = 296;
 constexpr int16_t CONTENT_X = 8;
 constexpr int16_t CONTENT_Y = 42;
 constexpr int16_t CONTENT_W = 284;
-constexpr int16_t CONTENT_H = 250;
+constexpr int16_t CONTENT_H = 274;
 constexpr int16_t PANEL_X = 298;
 constexpr int16_t PANEL_Y = 42;
 constexpr int16_t PANEL_W = 176;
-constexpr int16_t PANEL_H = 250;
+constexpr int16_t PANEL_H = 274;
 constexpr int16_t PET_X = 300;
 constexpr int16_t PET_Y = 100;
 constexpr int16_t PET_W = 172;

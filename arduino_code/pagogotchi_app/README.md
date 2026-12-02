@@ -55,12 +55,12 @@ donde la libreria de Heltec guarda la licencia.
 
 ## Tactil
 
-Cada toque equivale a una tecla: tocar una tarjeta del inicio abre ese menu,
-tocar una fila del historial o de ajustes la abre, tocar a Gotchi lo acaricia y
-las etiquetas del pie (`#`, `*`, `0`) son botones. Mantener el dedo sobre un
-boton `*` vuelve al inicio. En las pantallas de monto y telefono el panel de
-Gotchi se cambia por un teclado numerico en pantalla (la mascota no se dibuja
-ahi). La primera vez pide tocar cuatro cruces; si en 10 s no hay toques lo omite
+Se toca todo: una tarjeta del inicio abre ese menu (Ajustes es el engrane arriba a la derecha), una fila del historial o de
+ajustes la abre y tocar a Gotchi lo acaricia. Bajo el avatar aparecen los
+botones de cada pantalla (Inicio, Volver, Cancelar, Siguiente...); en el inicio
+ahi se ven Energia y Nivel. En las pantallas de monto y telefono el panel de
+Gotchi se cambia por un teclado de digitos en pantalla con un boton Inicio abajo
+(la mascota no se dibuja ahi). La primera vez pide tocar cuatro cruces; si en 10 s no hay toques lo omite
 y no vuelve a preguntar. Se repite en Ajustes 8 (**Calibrar tactil**) o con `C`
 por serie. `X<x>,<y>` por serie simula un toque y `?` informa `tactil=` y `z=`.
 Sin tactil ni teclado, `HAS_TOUCH` en `false` quita el teclado en pantalla.
@@ -68,7 +68,7 @@ Sin tactil ni teclado, `HAS_TOUCH` en `false` quita el teclado en pantalla.
 ## Teclado
 
 (Solo con `HAS_KEYPAD`.) `#` confirma, `*` borra o regresa y mantener `*` vuelve al inicio (excepto con
-un cobro en curso). El pie de cada pantalla indica las teclas disponibles.
+un cobro en curso). Las pantallas ya no muestran teclas: los botones tactiles ejecutan la misma accion.
 
 | Menu | Que hace |
 |---|---|
@@ -262,7 +262,7 @@ A 115200 baudios:
 | `P` | Desde el inicio, muestra la animacion de cobro sin cobrar ni escribir |
 | `F` | Recibe un archivo de la mascota (lo usa `enviar.py`) |
 | `?` | Estado, cuadros por segundo y audio |
-| `0`-`9`, `*`, `#`, `H` | Teclas (`H` es mantener `*`) |
+| `0`-`9`, `*`, `#`, `H` | Teclas internas (`H` es Inicio) |
 
 Cualquier programa con acceso al puerto USB puede pulsar esas teclas, crear
 cobros o marcarlos pagados; desactiva `SERIAL_TEST_KEYS` en `config.h` fuera de
