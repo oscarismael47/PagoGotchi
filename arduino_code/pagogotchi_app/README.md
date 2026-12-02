@@ -28,7 +28,8 @@ apagado. El alcance a distancia todavia no se ha medido.
 
 1. Cablea segun [el diagrama](../../hardware/diagrama_conexiones.png) y coloca
    la antena LoRa. La TFT usa los GPIO 3 (CS), 15 (DC), 16 (MOSI) y 44 (SCK), con RESET
-   fijo a 3V3: asi quedan libres los GPIO 38 a 42 del conector GNSS de la placa
+   fijo a 3V3 y el pin LED al GPIO 43 (brillo por PWM; el modulo lo maneja con
+   su transistor `Q1`): asi quedan libres los GPIO 38 a 42 del conector GNSS de la placa
    (GPS, `HAS_GPS`, aun sin firmware). El tactil comparte SCK, MOSI y MISO y
    solo agrega `T_CS` en el GPIO 4; deja `T_IRQ` sin conectar. Ya no hay teclado
    (`HAS_KEYPAD` debe ser `false`: sus pines son de la TFT). El amplificador
@@ -78,7 +79,7 @@ un cobro en curso). Las pantallas ya no muestran teclas: los botones tactiles ej
 | 4 Historial | `1`-`5` abre un cobro; `#` consulta a Pey, `1` lo marca pagado y `0` cancelado |
 | 5 Reportes | Hoy y [meta semanal](#meta-semanal), ultimos 7 dias y totales (`#` cambia de vista) |
 | 6 Conciliar | Actualiza los cobros con los ultimos pagos de Pey |
-| 7 Ajustes | Modo demo, probar gateway, microSD, informacion, borrar datos demo, vigencia (10, 30 o 60 min) y volumen |
+| 7 Ajustes | Modo demo, probar gateway, microSD, informacion, borrar datos demo, vigencia (10, 30 o 60 min), volumen, brillo (1 a 5) y calibrar el tactil |
 | 0 (inicio) | Acariciar a Gotchi |
 
 ## Estado de un cobro
@@ -245,7 +246,7 @@ cobros desde que se encendio. Se cargan en memoria hasta 1500 cobros. Si la
 tarjeta falla, la pantalla lo avisa; los cambios quedan en memoria y se intentan escribir al recuperarla, pero se pierden si se apaga
 antes.
 
-La vigencia, el volumen y el modo demo se guardan en la memoria interna. La
+La vigencia, el volumen, el brillo y el modo demo se guardan en la memoria interna. La
 meta no se guarda: se calcula con los cobros.
 
 ## Pruebas por el puerto serie

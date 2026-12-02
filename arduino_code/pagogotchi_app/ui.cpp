@@ -1016,7 +1016,8 @@ void renderSettings(const AppState& state) {
   const char* labels[] = {"Modo demo",         "Probar gateway",
                           "Revisar microSD",   "Informacion",
                           "Borrar datos demo", "Vigencia cobros",
-                          "Volumen",           "Calibrar tactil"};
+                          "Volumen",           "Brillo",
+                          "Calibrar tactil"};
   const String values[] = {
       state.settings.demo ? "SI" : "NO",
       linkText(),
@@ -1027,6 +1028,7 @@ void renderSettings(const AppState& state) {
       state.settings.volume ? String(state.settings.volume) + " de " +
                                   String(AUDIO_MAX_LEVEL)
                             : String("Silencio"),
+      String(state.settings.brightness) + " de " + String(BRIGHTNESS_LEVELS),
       touchCalibrated() ? "OK" : "Falta"};
   // Las filas se reparten el alto disponible, sean 7 u 8.
   constexpr int16_t STEP = CONTENT_H / SETTINGS_ROWS;

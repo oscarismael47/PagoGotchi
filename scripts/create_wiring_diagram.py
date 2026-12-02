@@ -132,7 +132,7 @@ tft_rows = [
     ("CS", "GPIO 3  J3-14", 11), ("RESET", "3V3 (fijo)", 10),
     ("DC/RS", "GPIO 15 (arriba)", 9),
     ("SDI (MOSI)", "GPIO 16 (arriba)", 8), ("SCK", "GPIO 44  J2-5", 7),
-    ("LED", "3V3  J3-3", 6),
+    ("LED", "GPIO 43  J2-6", 6),
 ]
 for name, target, row in tft_rows:
     y = pin_y(row)
@@ -154,9 +154,9 @@ for name, target, y in touch_rows:
 # CS a GPIO 3 (J3-14).
 wire(BROWN, (560, pin_y(11)), (1040, pin_y(11)), (1040, pin_y(14)),
      (BOARD_LEFT, pin_y(14)))
-# RESET fijo a 3V3: se une al hilo naranja del LED.
-wire(PINK, (560, pin_y(10)), (660, pin_y(10)), (660, pin_y(6)))
-dot(660, pin_y(6), 13, PINK, "white")
+# RESET fijo a 3V3 (J3-3).
+wire(PINK, (560, pin_y(10)), (660, pin_y(10)), (660, pin_y(3)),
+     (BOARD_LEFT, pin_y(3)))
 # DC y MOSI llegan a los contactos superiores GPIO 15 y 16 pasando por arriba.
 wire(PURPLE, (560, pin_y(9)), (960, pin_y(9)), (960, 246),
      (TOP_PADS[15], 246), (TOP_PADS[15], 274))
@@ -165,8 +165,9 @@ wire(BLUE, (560, pin_y(8)), (910, pin_y(8)), (910, 216),
 # SCK rodea la placa por arriba hasta GPIO 44 (J2-5).
 wire(GREEN, (560, pin_y(7)), (860, pin_y(7)), (860, 150), (1710, 150),
      (1710, pin_y(5)), (BOARD_RIGHT, pin_y(5)))
-wire(ORANGE, (560, pin_y(6)), (660, pin_y(6)), (660, pin_y(3)),
-     (BOARD_LEFT, pin_y(3)))
+# LED (brillo por PWM) rodea la placa por arriba hasta GPIO 43 (J2-6).
+wire(ORANGE, (560, pin_y(6)), (1070, pin_y(6)), (1070, 120), (1745, 120),
+     (1745, pin_y(6)), (BOARD_RIGHT, pin_y(6)))
 wire(BLACK, (560, pin_y(12)), (700, pin_y(12)), (700, pin_y(1)),
      (BOARD_LEFT, pin_y(1)))
 wire(RED, (560, pin_y(13)), (750, pin_y(13)), (750, pin_y(2)),
@@ -294,7 +295,7 @@ budget = [
     "Amplificador de radio: GPIO 2, 5, 7, 46",
     "OLED: 17, 18. Vext: 36 (activa Ve)",
     "Tactil: solo T_CS en GPIO 4; reemplaza al teclado",
-    "TFT: GPIO 3, 15, 16, 44 (RESET a 3V3)",
+    "TFT: GPIO 3, 15, 16, 44, LED 43 (RESET a 3V3)",
     "Audio: GPIO 33, 47 y 48. Vin a 5V (con USB)",
     "CS de microSD en GPIO 21; LED (35) apagado.",
 ]

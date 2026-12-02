@@ -42,6 +42,7 @@ struct Settings {
   bool demo;
   uint8_t validMinutes;  // vigencia de los cobros QR y por telefono
   uint8_t volume;        // 0 (silencio) a AUDIO_MAX_LEVEL
+  uint8_t brightness;    // 1 a BRIGHTNESS_LEVELS
 };
 
 // Los cobros de demostracion usan un archivo aparte y no se mezclan con los

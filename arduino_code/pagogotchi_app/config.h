@@ -44,6 +44,13 @@ constexpr int8_t GPS_RST_PIN = 42;
 constexpr int8_t GPS_POWER_PIN = 34;  // VGNSS_Ctrl
 constexpr uint32_t GPS_BAUD = 9600;
 
+// Brillo de la pantalla: el pin LED del modulo (lleva un transistor, Q1) va al
+// GPIO 43 y se atenua con PWM. Con el pin LED fijo a 3V3 el brillo no cambia.
+constexpr int8_t BACKLIGHT_PIN = 43;
+constexpr bool BACKLIGHT_ACTIVE_HIGH = true;  // false con un MOSFET de canal P
+constexpr uint8_t BRIGHTNESS_LEVELS = 5;
+constexpr uint8_t DEFAULT_BRIGHTNESS = BRIGHTNESS_LEVELS;
+
 // Amplificador MAX98357A (I2S).
 constexpr int8_t AUDIO_LRC_PIN = 33;
 constexpr int8_t AUDIO_BCLK_PIN = 47;

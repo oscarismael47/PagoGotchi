@@ -407,6 +407,8 @@ void settingsLoad(Settings& settings) {
   settings.validMinutes = preferences.getUChar("vig", DEFAULT_VALID_MINUTES);
   settings.volume =
       min(preferences.getUChar("vol", DEFAULT_VOLUME), AUDIO_MAX_LEVEL);
+  settings.brightness = constrain(
+      preferences.getUChar("bri", DEFAULT_BRIGHTNESS), 1, BRIGHTNESS_LEVELS);
   preferences.end();
 }
 
@@ -416,5 +418,6 @@ void settingsSave(const Settings& settings) {
   preferences.putBool("demo", settings.demo);
   preferences.putUChar("vig", settings.validMinutes);
   preferences.putUChar("vol", settings.volume);
+  preferences.putUChar("bri", settings.brightness);
   preferences.end();
 }

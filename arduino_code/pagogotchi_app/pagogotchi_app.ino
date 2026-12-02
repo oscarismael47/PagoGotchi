@@ -192,6 +192,15 @@ void refreshSummary(bool paid = false) {
 // pantalla.
 bool petVisible(Screen screen) { return !uiNumpadShown(screen); }
 
+// Brillo de la pantalla por PWM (nivel 1 a BRIGHTNESS_LEVELS).
+void backlightSet(uint8_t level) {
+  static bool attached = false;
+  if (!attached) attached = ledcAttach(BACKLIGHT_PIN, 5000, 8);
+  const uint8_t duties[BRIGHTNESS_LEVELS] = {25, 65, 115, 180, 255};
+  const uint8_t duty = duties[constrain(level, 1, BRIGHTNESS_LEVELS) - 1];
+  ledcWrite(BACKLIGHT_PIN, BACKLIGHT_ACTIVE_HIGH ? duty : 255 - duty);
+}
+
 void redraw() {
   uiDrawScreen(state);
   if (petVisible(state.screen)) {
@@ -577,6 +586,13 @@ void keySettings(char key) {
       audioPlay(Sfx::SAVED);  // para oir el nuevo nivel
       break;
     case '8':
+      state.settings.brightness =
+          state.settings.brightness % BRIGHTNESS_LEVELS + 1;
+      settingsSave(state.settings);
+      backlightSet(state.settings.brightness);
+      redraw();
+      break;
+    case '9':
       if (!HAS_TOUCH) break;
       touchCalibrate();
       redraw();
@@ -1386,6 +1402,7 @@ void setup() {
   pinMode(SD_CS_PIN, OUTPUT);
   digitalWrite(SD_CS_PIN, HIGH);
   keypadBegin();
+  backlightSet(DEFAULT_BRIGHTNESS);
 
   tft.init();
   tft.setRotation(1);
@@ -1399,6 +1416,7 @@ void setup() {
   }
 
   settingsLoad(state.settings);
+  backlightSet(state.settings.brightness);
   audioSetVolume(state.settings.volume);
   if (!audioBegin()) Serial.println("AVISO: audio no disponible.");
   splashBegin(tft);
