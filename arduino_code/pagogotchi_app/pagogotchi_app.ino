@@ -6,6 +6,7 @@
 
 #include "app.h"
 #include "audio.h"
+#include "battery.h"
 #include "charges.h"
 #include "clips.h"
 #include "config.h"
@@ -1052,6 +1053,17 @@ void updateStatus(uint32_t now) {
     shownSd = sd;
     if (state.screen == Screen::SETTINGS) uiDrawContent(state);
   }
+  // Gotchi avisa una vez cuando queda poca bateria.
+  static bool warned = false;
+  const bool low = !batteryOnUsb() && batteryPercent() <= BATTERY_LOW_PERCENT;
+  if (low && !warned && state.screen == Screen::HOME && !petSleeping() &&
+      !bubbleUntil) {
+    warned = true;
+    say("Bateria baja: cargame", 6000);
+    audioPlay(Sfx::SAVED);
+  } else if (batteryPercent() > BATTERY_LOW_PERCENT + 10) {
+    warned = false;
+  }
   uiDrawHeader(state);  // las barras siguen la senal
   if (state.screen == Screen::INFO) uiDrawContent(state);
 }
@@ -1388,7 +1400,7 @@ void processSerialInput() {
     Serial.printf(
         "STATE screen=%u demo=%d amount=%lu records=%u sd=%d enlace=%u "
         "heap=%lu psram=%lu fps=%u cuadro_ms=%lu audio=%d vol=%u "
-        "semana=%u meta=%u simulado=%d tactil=%d z=%u\n",
+        "semana=%u meta=%u simulado=%d tactil=%d z=%u bat=%u mV %u%% usb=%d\n",
         static_cast<unsigned>(state.screen), state.settings.demo,
         static_cast<unsigned long>(state.amount),
         static_cast<unsigned>(recordCount()), storageReady(),
@@ -1398,7 +1410,7 @@ void processSerialInput() {
         static_cast<unsigned long>(petFrameMs), audioReady(),
         state.settings.volume, state.summary.weekCount,
         state.summary.weekGoal, netSimulated(), touchCalibrated(),
-        touchPressure());
+        touchPressure(), batteryMv(), batteryPercent(), batteryOnUsb());
   }
 }
 
@@ -1473,6 +1485,7 @@ void setup() {
 }
 
 void loop() {
+  batteryUpdate(millis());
   diagUpdate(millis());
   netUpdate();
   updateSelfTest();

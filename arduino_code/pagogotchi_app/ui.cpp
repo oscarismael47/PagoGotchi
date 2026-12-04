@@ -3,6 +3,7 @@
 #include <math.h>
 #include <time.h>
 
+#include "battery.h"
 #include "blit.h"
 #include "payments.h"
 #include "theme.h"
@@ -311,6 +312,23 @@ const char* linkText() {
   }
 }
 
+// Pila con el porcentaje estimado; con una computadora en el USB dice "USB".
+void drawBattery() {
+  constexpr int16_t X = 332, Y = 8, W = 40, H = 19;
+  const bool usb = batteryOnUsb();
+  const uint8_t percent = batteryPercent();
+  const uint16_t color = usb                              ? C_GOLD
+                         : percent <= BATTERY_LOW_PERCENT ? C_CORAL
+                                                          : C_MINT;
+  canvas->drawRoundRect(X, Y, W, H, 4, color);
+  canvas->fillRect(X + W, Y + 5, 3, H - 10, color);
+  if (!usb) {
+    canvas->fillRect(X + 2, Y + H - 4, (W - 4) * percent / 100, 2, color);
+  }
+  tiny(usb ? String("USB") : String(percent) + "%", X + W / 2, Y + 8, C_TEXT,
+       MC_DATUM);
+}
+
 void renderHeader(const AppState& state) {
   canvas->fillRect(0, 0, SCREEN_W, HEADER_H, C_PANEL);
   canvas->fillRect(0, HEADER_H - 2, SCREEN_W, 2, accentFor(state.screen));
@@ -323,12 +341,14 @@ void renderHeader(const AppState& state) {
   }
 
   if (state.settings.demo) {
-    chip(262, 17, 54, "DEMO", C_CORAL, C_DARK);
+    chip(222, 17, 52, "DEMO", C_CORAL, C_DARK);
   } else if (netSimulated()) {
-    chip(262, 17, 54, "SIMUL", C_GOLD, C_DARK);
+    chip(222, 17, 52, "SIMUL", C_GOLD, C_DARK);
   }
-  chip(324, 17, 48, "Nv " + String(petLevel(state.summary.paidCount)), C_VIOLET,
+  chip(280, 17, 44, "Nv " + String(petLevel(state.summary.paidCount)), C_VIOLET,
        C_DARK);
+
+  drawBattery();
 
   drawSignal();
 

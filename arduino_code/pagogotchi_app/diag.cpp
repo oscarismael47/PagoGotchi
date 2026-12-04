@@ -3,11 +3,10 @@
 #include <Preferences.h>
 #include <esp_system.h>
 
+#include "battery.h"
+
 namespace {
 
-// Divisor de la bateria en la Heltec V4 (390 k y 100 k); GPIO 37 lo activa.
-constexpr uint8_t VBAT_PIN = 1;
-constexpr uint8_t VBAT_CTRL_PIN = 37;
 constexpr uint8_t ENTRIES = 12;
 constexpr uint32_t SAMPLE_MS = 20;
 
@@ -25,10 +24,8 @@ Boot boots[ENTRIES] = {};  // boots[0] es el arranque actual
 uint32_t lastSample = 0;
 uint32_t lastSave = 0;
 
-uint16_t readMv() { return analogReadMilliVolts(VBAT_PIN) * 49 / 10; }
-
 void sample() {
-  const uint16_t mv = readMv();
+  const uint16_t mv = batteryReadMv();
   if (mv < boots[0].minMv) boots[0].minMv = mv;
 }
 
@@ -62,16 +59,14 @@ const char* stageText(uint8_t stage) {
 }  // namespace
 
 void diagBegin() {
-  pinMode(VBAT_CTRL_PIN, OUTPUT);
-  digitalWrite(VBAT_CTRL_PIN, HIGH);
-  delay(5);
+  batteryBegin();
   store.begin("diag", false);
   if (store.getBytesLength("log") == sizeof(boots)) {
     store.getBytes("log", boots, sizeof(boots));
   }
   const uint32_t number = boots[0].number + 1;
   memmove(boots + 1, boots, sizeof(Boot) * (ENTRIES - 1));
-  const uint16_t mv = readMv();
+  const uint16_t mv = batteryReadMv();
   boots[0] = {number, 0, mv, mv, static_cast<uint8_t>(esp_reset_reason()),
               static_cast<uint8_t>(BootStage::START)};
   save();
@@ -92,7 +87,7 @@ void diagUpdate(uint32_t now) {
 }
 
 void diagPrint() {
-  Serial.printf("DIAG bateria ahora: %u mV\n", readMv());
+  Serial.printf("DIAG bateria ahora: %u mV\n", batteryReadMv());
   for (const Boot& boot : boots) {
     if (!boot.number) break;
     Serial.printf(

@@ -54,6 +54,16 @@ arduino-cli compile --upload --fqbn "Heltec-esp32:esp32:heltec_wifi_lora_32_V4:C
 obligatorios. Usa la particion por defecto: en `Huge APP` no existe el lugar
 donde la libreria de Heltec guarda la licencia.
 
+## Bateria
+
+El encabezado muestra una pila con el porcentaje estimado por el voltaje, en
+pasos de 5; en rojo desde 15 %, y Gotchi avisa una vez. Es aproximado: baja un
+poco con el consumo y la curva no se ha calibrado con esta bateria. Con una
+computadora en el USB dice `USB`, porque el voltaje es el de carga. Un cargador
+de pared no se detecta, asi que ahi el porcentaje sale alto, y con el
+interruptor hacia el TP4056 no hay bateria que medir. `?` por serie informa
+`bat=` y `usb=`.
+
 ## Tactil
 
 Se toca todo: una tarjeta del inicio abre ese menu (Ajustes es el engrane arriba
@@ -291,6 +301,7 @@ las pruebas.
 | `lora_link.cpp` | Radio (identico en el gateway) |
 | `storage.cpp` | microSD y ajustes |
 | `diag.cpp` | Registro de arranques y voltaje de la bateria |
+| `battery.cpp` | Nivel de la bateria |
 | `keypad.cpp` | Teclado |
 | `touch.cpp` | Tactil XPT2046: lectura, toque sostenido y calibracion |
 | `audio.cpp` | Sonidos por I2S |
