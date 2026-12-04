@@ -70,7 +70,7 @@ constexpr uint8_t DEFAULT_VALID_MINUTES = 10;
 // El servidor avisa los pagos; la consulta del equipo es solo un respaldo.
 constexpr uint32_t CHECK_EVERY_MS = 20000;
 constexpr uint32_t CHECK_SLOW_MS = 40000;  // tras el limite de llamadas
-constexpr uint32_t DEMO_CHECK_MS = 6000;
+constexpr uint32_t DEMO_CHECK_MS = 8000;
 constexpr uint32_t FINAL_CHECK_SECONDS = 60;  // espera maxima tras vencer
 constexpr uint32_t LINK_WATCH_SECONDS = 600;  // el enlace no vence en Pey
 // Al conciliar solo se agregan pagos de los ultimos 7 dias.

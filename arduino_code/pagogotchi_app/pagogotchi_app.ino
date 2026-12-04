@@ -1064,7 +1064,7 @@ void updateStatus(uint32_t now) {
   } else if (batteryPercent() > BATTERY_LOW_PERCENT + 10) {
     warned = false;
   }
-  uiDrawHeader(state);  // las barras siguen la senal
+  uiDrawHeader(state);  // bateria, microSD y etiquetas
   if (state.screen == Screen::INFO) uiDrawContent(state);
 }
 

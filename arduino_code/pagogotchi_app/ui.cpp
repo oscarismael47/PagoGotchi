@@ -274,27 +274,6 @@ String titleFor(const AppState& state) {
   }
 }
 
-// Barras segun la intensidad con que se escucha al gateway.
-void drawSignal() {
-  const LinkStatus link = netState();
-  const bool online =
-      link == LinkStatus::ONLINE || link == LinkStatus::NO_ACCOUNT;
-  const uint16_t color = link == LinkStatus::ONLINE        ? C_MINT
-                         : link == LinkStatus::NO_ACCOUNT  ? C_GOLD
-                         : link == LinkStatus::SEARCHING   ? C_GOLD
-                                                           : C_CORAL;
-  const int16_t rssi = netRssi();
-  const int bars = !online       ? 1
-                   : rssi > -70  ? 4
-                   : rssi > -90  ? 3
-                   : rssi > -110 ? 2
-                                 : 1;
-  for (int i = 0; i < 4; ++i) {
-    const int h = 5 + i * 4;
-    canvas->fillRect(384 + i * 6, 26 - h, 4, h, i < bars ? color : C_EDGE);
-  }
-}
-
 const char* linkText() {
   switch (netState()) {
     case LinkStatus::ONLINE:
@@ -314,7 +293,7 @@ const char* linkText() {
 
 // Pila con el porcentaje estimado; con una computadora en el USB dice "USB".
 void drawBattery() {
-  constexpr int16_t X = 332, Y = 8, W = 40, H = 19;
+  constexpr int16_t X = 360, Y = 8, W = 40, H = 19;
   const bool usb = batteryOnUsb();
   const uint8_t percent = batteryPercent();
   const uint16_t color = usb                              ? C_GOLD
@@ -341,16 +320,14 @@ void renderHeader(const AppState& state) {
   }
 
   if (state.settings.demo) {
-    chip(222, 17, 52, "DEMO", C_CORAL, C_DARK);
+    chip(250, 17, 52, "DEMO", C_CORAL, C_DARK);
   } else if (netSimulated()) {
-    chip(222, 17, 52, "SIMUL", C_GOLD, C_DARK);
+    chip(250, 17, 52, "SIMUL", C_GOLD, C_DARK);
   }
-  chip(280, 17, 44, "Nv " + String(petLevel(state.summary.paidCount)), C_VIOLET,
+  chip(308, 17, 44, "Nv " + String(petLevel(state.summary.paidCount)), C_VIOLET,
        C_DARK);
 
   drawBattery();
-
-  drawSignal();
 
   const uint16_t sdColor = storageReady() ? C_MINT : C_CORAL;
   const int16_t sdX = 414;

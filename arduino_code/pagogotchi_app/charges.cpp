@@ -6,7 +6,7 @@
 namespace {
 
 constexpr uint32_t DEMO_DELAY_MS = 1800;
-constexpr uint32_t DEMO_PAYS_AFTER_MS = 14000;
+constexpr uint32_t DEMO_PAYS_AFTER_MS = 9000;
 constexpr uint32_t MIN_PUSH_SECONDS = 360;
 
 struct {

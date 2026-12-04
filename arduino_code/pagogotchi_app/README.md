@@ -18,8 +18,6 @@ momento que le pagaron. **Quien paga si necesita internet** en su telefono.
 | Marcar cobros a mano | Recibir el aviso de pago |
 | Usar el modo demo | Conciliar |
 
-Las barras del encabezado muestran la senal: verdes si el servidor esta
-disponible, amarillas si se esta buscando o el equipo no tiene una cuenta activa.
 Cuando el servidor usa Pey simulado aparece la etiqueta `SIMUL`: **esos cobros
 no son reales**, pero se guardan en el historial real si el modo demo esta
 apagado. El alcance a distancia todavia no se ha medido.
@@ -134,8 +132,8 @@ repita despues.
 
 ## Modo demo
 
-En Ajustes, opcion `1`. Simula todo sin usar la radio (el cobro "se paga" a los
-14 s) y usa archivos separados. La etiqueta `DEMO` aparece en el encabezado.
+En Ajustes, opcion `1`. Simula todo sin usar la radio (el pago se
+refleja a los 10 s, aproximadamente) y usa archivos separados. La etiqueta `DEMO` aparece en el encabezado.
 
 ## Gotchi
 
