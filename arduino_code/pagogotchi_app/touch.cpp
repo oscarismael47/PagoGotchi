@@ -8,11 +8,11 @@
 
 namespace {
 
-constexpr uint16_t Z_PRESS = 350;       // presion minima de un toque
+constexpr uint16_t Z_PRESS = 250;       // presion minima de un toque
 constexpr uint16_t CORNER_Z = 100;      // en las esquinas hay menos presion
-constexpr uint32_t POLL_MS = 10;
+constexpr uint32_t POLL_MS = 5;
+constexpr int16_t MOVE_MIN = 3;         // pixeles para avisar un arrastre
 constexpr uint32_t RELEASE_MS = 40;     // sin presion tanto tiempo = soltado
-constexpr uint32_t HOLD_MS = 800;
 constexpr uint32_t CORNER_WAIT_MS = 20000;
 constexpr uint32_t FIRST_WAIT_MS = 10000;  // al encender, si no hay tactil
 constexpr uint8_t SAMPLES = 8;
@@ -23,11 +23,10 @@ bool calibrated = false;
 uint16_t pressure = 0;
 
 bool pressed = false;
-bool holdSent = false;
-uint32_t pressedAt = 0;
 uint32_t lastDownAt = 0;
 uint32_t lastPoll = 0;
 int16_t pressX = 0, pressY = 0;
+uint16_t cal[5] = {};  // la misma calibracion que setTouch()
 
 bool validCalibration(const uint16_t (&data)[5]) {
   return data[1] >= 400 && data[3] >= 400 && data[0] < 4096 && data[2] < 4096;
@@ -150,7 +149,10 @@ bool touchBegin(TFT_eSPI& tft) {
       preferences.getBytes("tcal", data, sizeof(data)) == sizeof(data) &&
       validCalibration(data);
   preferences.end();
-  if (found) tft.setTouch(data);
+  if (found) {
+    tft.setTouch(data);
+    memcpy(cal, data, sizeof(cal));
+  }
   calibrated = found;
   return found;
 }
@@ -205,11 +207,43 @@ bool touchCalibrate(bool ask) {
     return false;
   }
   display->setTouch(data);
+  memcpy(cal, data, sizeof(cal));
   save(data, false);
   calibrated = true;
   Serial.printf("TACTIL calibrado: %u %u %u %u %u\n", data[0], data[1],
                 data[2], data[3], data[4]);
   return true;
+}
+
+// La lectura de la libreria (getTouch) tarda unos 30 ms y descarta toques
+// dudosos; esta toma dos muestras rapidas y convierte con la misma calibracion.
+bool readPoint(int16_t& x, int16_t& y) {
+  pressure = display->getTouchRawZ();
+  if (pressure <= Z_PRESS) return false;
+  uint16_t x1, y1, x2, y2;
+  for (uint8_t attempt = 0; attempt < 2; ++attempt) {
+    display->getTouchRaw(&x1, &y1);
+    display->getTouchRaw(&x2, &y2);
+    if (abs(static_cast<int>(x1) - x2) <= 30 &&
+        abs(static_cast<int>(y1) - y2) <= 30) {
+      const int32_t rawX = (x1 + x2) / 2, rawY = (y1 + y2) / 2;
+      const int32_t w = display->width(), h = display->height();
+      int32_t px, py;
+      if (!(cal[4] & 1)) {
+        px = (rawX - cal[0]) * w / cal[1];
+        py = (rawY - cal[2]) * h / cal[3];
+      } else {
+        px = (rawY - cal[0]) * w / cal[1];
+        py = (rawX - cal[2]) * h / cal[3];
+      }
+      if (cal[4] & 2) px = w - px;
+      if (cal[4] & 4) py = h - py;
+      x = constrain(px, 0, w - 1);
+      y = constrain(py, 0, h - 1);
+      return true;
+    }
+  }
+  return false;
 }
 
 bool touchPoll(TouchEvent& event) {
@@ -218,26 +252,27 @@ bool touchPoll(TouchEvent& event) {
   if (now - lastPoll < POLL_MS) return false;
   lastPoll = now;
 
-  pressure = display->getTouchRawZ();
-  if (pressure <= Z_PRESS) {
-    if (pressed && now - lastDownAt >= RELEASE_MS) pressed = false;
+  int16_t x, y;
+  if (!readPoint(x, y)) {
+    if (pressed && now - lastDownAt >= RELEASE_MS) {
+      pressed = false;
+      event = {pressX, pressY, TouchPhase::UP};
+      return true;
+    }
     return false;
   }
   lastDownAt = now;
   if (!pressed) {
-    uint16_t x, y;
-    if (!display->getTouch(&x, &y, Z_PRESS)) return false;  // aun no es firme
     pressed = true;
-    holdSent = false;
-    pressedAt = now;
-    pressX = constrain(static_cast<int>(x), 0, display->width() - 1);
-    pressY = constrain(static_cast<int>(y), 0, display->height() - 1);
-    event = {pressX, pressY, false};
+    pressX = x;
+    pressY = y;
+    event = {x, y, TouchPhase::DOWN};
     return true;
   }
-  if (!holdSent && now - pressedAt >= HOLD_MS) {
-    holdSent = true;
-    event = {pressX, pressY, true};
+  if (abs(x - pressX) >= MOVE_MIN || abs(y - pressY) >= MOVE_MIN) {
+    pressX = x;
+    pressY = y;
+    event = {x, y, TouchPhase::MOVE};
     return true;
   }
   return false;

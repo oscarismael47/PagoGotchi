@@ -52,15 +52,15 @@ modulo.
 | GAIN | sin conectar | ganancia de 9 dB |
 | SD | sin conectar | activo; mezcla los dos canales |
 | GND | GND | J2-1 (compartido con la microSD) |
-| Vin | 5V | J2-2 |
+| Vin | 5V (solo para esta prueba con USB; con bateria, ver el diagrama) | J2-2 |
 
 `SD` es el pin de apagado del amplificador; no tiene relacion con la microSD. La
 bocina va solo a los bornes `-` (izquierdo) y `+` (derecho): **ninguno se
 conecta a GND**.
 
-El pin `5V` entrega voltaje con el USB conectado. Para usar bateria, alimenta
-`Vin` desde ella (el modulo admite de 2.5 a 5.5 V) con un interruptor que la
-corte junto con el equipo.
+El pin `5V` entrega voltaje con el USB conectado. Con bateria, `Vin` va del lado
+de la Heltec en el interruptor, como muestra la franja inferior del diagrama (el
+modulo admite de 2.5 a 5.5 V).
 
 El resto del cableado no cambia; consulta
 [`pagogotchi_heltec_perifericos_test`](../pagogotchi_heltec_perifericos_test/README.md).

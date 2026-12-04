@@ -100,6 +100,6 @@ constexpr int16_t PANEL_Y = 42;
 constexpr int16_t PANEL_W = 176;
 constexpr int16_t PANEL_H = 274;
 constexpr int16_t PET_X = 300;
-constexpr int16_t PET_Y = 100;
+constexpr int16_t PET_Y = 82;
 constexpr int16_t PET_W = 172;
 constexpr int16_t PET_H = 150;

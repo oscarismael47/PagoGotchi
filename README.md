@@ -93,7 +93,7 @@ Cancelar un cobro en PagoGotchi no lo anula en Pey.
 
 ### Conexiones
 
-![Diagrama de conexiones de la Heltec con la TFT táctil, la microSD, el amplificador de audio y el GPS opcional](hardware/diagrama_conexiones.png)
+![Diagrama de conexiones de la Heltec con la TFT táctil, la microSD, el amplificador de audio, la batería y el GPS opcional](hardware/diagrama_conexiones.png)
 
 Conecta con la placa apagada. La microSD se alimenta solo con 3.3 V y comparte
 el bus SPI con la pantalla. El táctil comparte ese bus y solo agrega T_CS en el
@@ -101,6 +101,14 @@ GPIO 4. La pantalla usa los GPIO 3, 15, 16 y 44 (los del teclado, que ya no
 se conecta) para dejar libre el conector GNSS de la placa, donde se enchufa el
 GPS opcional. El gateway no lleva
 conexiones: solo antena y alimentación.
+
+Con batería (3.7 V, 1200 mAh; probada con imagen y sonido, igual que por USB), el interruptor de 3 pines une
+su positivo al conector de batería de la Heltec o al TP4056, nunca a los dos.
+Hacia la Heltec el equipo enciende y su USB carga la batería; hacia el TP4056 se
+carga por el USB del módulo. El `Vin` del amplificador va del lado de la Heltec
+en el interruptor, no al pin `5V`. Revisa la polaridad con un multímetro antes de
+enchufar la batería. El `VCC` de la pantalla va a `3V3`: conectado a `5V`, que
+solo tiene voltaje con USB, la pantalla parpadea con batería.
 
 ## Inicio rápido
 

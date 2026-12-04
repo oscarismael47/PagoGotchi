@@ -2,7 +2,9 @@
 
 Los pines deben coincidir con arduino_code/pagogotchi_app (config.h y
 tft_setup.h). El tactil reemplaza al teclado matricial: usa el GPIO 4 como CS y
-comparte SCK, MOSI y MISO con la TFT y la microSD. La TFT usa los GPIO 3, 15,
+comparte SCK, MOSI y MISO con la TFT y la microSD. La franja inferior es la
+alimentacion con bateria: un interruptor de 3 pines une el (+) de la bateria al
+conector de la Heltec o al TP4056, nunca a los dos. La TFT usa los GPIO 3, 15,
 16 y 44 para dejar libre el conector GNSS de la placa (GPIO 38 a 42), donde se
 enchufa el GPS (opcional, aun sin firmware).
 """
@@ -11,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-WIDTH, HEIGHT = 2600, 1920
+WIDTH, HEIGHT = 2600, 2540
 SCALE = 2  # se dibuja al doble y se reduce para suavizar bordes
 OUTPUT = Path(__file__).resolve().parents[1] / "hardware" / "diagrama_conexiones.png"
 
@@ -84,7 +86,7 @@ text(WIDTH / 2, 50, "PagoGotchi: diagrama de conexiones", 48, bold=True,
      anchor="mm")
 text(WIDTH / 2, 105,
      "Heltec WiFi LoRa 32 V4 + TFT ILI9488 tactil + microSD + audio MAX98357A"
-     " + GPS (opcional)",
+     " + bateria + GPS (opcional)",
      28, "#444444", anchor="mm")
 
 # ------------------------------------------------------------------- Placa
@@ -106,7 +108,7 @@ for gpio, x in TOP_PADS.items():
     text(x, 298, str(gpio), 19, "white", True, "mm")
 
 used_j3 = {1: BLACK, 2: RED, 3: ORANGE, 14: BROWN, 15: TOUCH_COLOR, 17: CYAN}
-used_j2 = {1: BLACK, 2: RED, 3: RED, 5: GREEN, 12: LRC_COLOR, 13: BCLK_COLOR,
+used_j2 = {1: BLACK, 3: RED, 5: GREEN, 12: LRC_COLOR, 13: BCLK_COLOR,
            14: DIN_COLOR, 16: OLIVE}
 
 for side, names, used in (("J3", J3, used_j3), ("J2", J2, used_j2)):
@@ -252,7 +254,7 @@ for name in AMP_PINS:
 # (senal, color, pin de J2, canal vertical, altura del tramo horizontal)
 audio_wires = [
     ("DIN", DIN_COLOR, 14, 1530, 520), ("BCLK", BCLK_COLOR, 13, 1555, 550),
-    ("LRC", LRC_COLOR, 12, 1580, 580), ("Vin", RED, 2, 1625, 610),
+    ("LRC", LRC_COLOR, 12, 1580, 580),
     ("GND", BLACK, 1, 1675, 640),
 ]
 for name, color, header_pin, channel, y in audio_wires:
@@ -296,11 +298,68 @@ budget = [
     "OLED: 17, 18. Vext: 36 (activa Ve)",
     "Tactil: solo T_CS en GPIO 4; reemplaza al teclado",
     "TFT: GPIO 3, 15, 16, 44, LED 43 (RESET a RST)",
-    "Audio: GPIO 33, 47 y 48. Vin a 5V (con USB)",
+    "Audio: GPIO 33, 47 y 48. Vin a la bateria (abajo)",
     "CS de microSD en GPIO 21; LED (35) apagado.",
 ]
 for index, line in enumerate(budget):
     text(1775, 1585 + index * 31, line, 23)
+
+# ---------------------------------------------------------------- Bateria
+# El interruptor es un selector: el (+) de la bateria va a la Heltec o al
+# TP4056, asi los dos cargadores nunca quedan unidos a la bateria a la vez.
+draw.line(s(60, 1895, 2540, 1895), fill="#b0bec5", width=3 * SCALE)
+text(60, 1960, "Alimentacion con bateria", 36, bold=True)
+
+box(120, 2060, 560, 2300, "#263238", radius=20)
+text(140, 2095, "Heltec: conector BAT", 28, "white", True)
+text(140, 2225, "SH1.25 de 2 pines", 20, "#90caf9")
+text(140, 2255, "(no es el del panel solar)", 20, "#90caf9")
+text(535, 2150, "+", 32, "white", True, "rm")
+text(535, 2270, "−", 32, "white", True, "rm")
+
+box(1050, 2000, 1550, 2110, "#cfd8dc", "#455a64")
+text(1300, 2028, "Interruptor de 3 pines", 26, bold=True, anchor="mm")
+for x, label in ((1130, "extremo 1"), (1300, "centro"), (1470, "extremo 2")):
+    text(x, 2080, label, 20, anchor="mm")
+
+box(1100, 2210, 1500, 2340, "#b0bec5", "#546e7a")
+text(1300, 2232, "+", 28, bold=True, anchor="mm")
+text(1300, 2268, "Bateria LiPo 3.7 V", 26, bold=True, anchor="mm")
+text(1300, 2298, "1200 mAh", 22, anchor="mm")
+text(1300, 2323, "−", 28, bold=True, anchor="mm")
+
+box(1900, 2060, 2480, 2300, "#1565c0", "#0d47a1")
+text(2190, 2095, "TP4056 USB-C", 30, "white", True, "mm")
+text(1925, 2150, "B+", 26, "white", True)
+text(1925, 2270, "B−", 26, "white", True)
+text(2455, 2180, "OUT+ y OUT−:", 22, "white", anchor="rm")
+text(2455, 2210, "sin conectar", 22, "white", anchor="rm")
+
+wire(RED, (1300, 2210), (1300, 2110))
+wire(RED, (560, 2150), (1130, 2150), (1130, 2110))
+wire(RED, (1900, 2150), (1470, 2150), (1470, 2110))
+wire(BLACK, (1300, 2340), (1300, 2380), (720, 2380), (720, 2270), (560, 2270))
+wire(BLACK, (1300, 2380), (1750, 2380), (1750, 2270), (1900, 2270))
+dot(1300, 2380, 13, BLACK, "white")
+
+# Vin del amplificador: del lado de la Heltec en el interruptor, porque el pin
+# 5V solo tiene voltaje con USB.
+wire(RED, (amp_x("Vin"), AMP_PIN_Y), (amp_x("Vin"), 610), (2565, 610),
+     (2565, 1950), (900, 1950), (900, 2150))
+dot(900, 2150, 13, RED, "white")
+text(1700, 1930, "Vin del MAX98357A", 22, RED, True, "mm")
+
+battery_notes = [
+    ("Interruptor hacia la Heltec: equipo encendido; con su USB carga la bateria.",
+     "Revisa la polaridad con multimetro antes de enchufar la bateria."),
+    ("Interruptor hacia el TP4056: equipo apagado; carga por el USB del TP4056.",
+     "Corta y aisla los cables de la bateria uno a la vez."),
+    ("El USB de la Heltec funciona en las dos posiciones.",
+     "Interruptor de 1 A o mas."),
+]
+for index, (left_note, right_note) in enumerate(battery_notes):
+    text(60, 2425 + index * 36, left_note, 23)
+    text(1560, 2425 + index * 36, right_note, 23)
 
 OUTPUT.parent.mkdir(exist_ok=True)
 image.resize((WIDTH, HEIGHT), Image.LANCZOS).save(OUTPUT)

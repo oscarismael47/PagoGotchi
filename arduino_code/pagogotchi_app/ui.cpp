@@ -27,6 +27,7 @@ constexpr int16_t MID_X = CONTENT_X + CONTENT_W / 2;
 struct Zone {
   int16_t x, y, w, h;
   char key;
+  bool scroll;  // la tecla sale de la fila de Ajustes que cae en ese punto
 };
 
 constexpr uint8_t MAX_ZONES = 32;
@@ -36,15 +37,40 @@ bool collecting = false;
 
 void addZone(int16_t x, int16_t y, int16_t w, int16_t h, char key) {
   if (!HAS_TOUCH || !collecting || zoneCount >= MAX_ZONES) return;
-  zones[zoneCount++] = {x, y, w, h, key};
+  zones[zoneCount++] = {x, y, w, h, key, false};
 }
 
-// Teclado numerico en el panel de la mascota, bajo el globo de dialogo.
-constexpr int16_t NUMPAD_Y = PET_Y + 2;
-constexpr int16_t NUMPAD_STEP_X = 58;
-constexpr int16_t NUMPAD_STEP_Y = 42;
-constexpr int16_t NUMPAD_W = 52;
-constexpr int16_t NUMPAD_H = 38;
+// Ajustes se desplaza: una sola zona cubre el contenido y la fila se calcula
+// con el desplazamiento actual.
+constexpr int16_t SETTINGS_STEP = 52;  // alto de cada fila
+constexpr int16_t SETTINGS_PAD = 4;
+int16_t settingsScroll = 0;
+
+int16_t settingsMaxScroll() {
+  return max<int16_t>(0, SETTINGS_ROWS * SETTINGS_STEP + SETTINGS_PAD -
+                             CONTENT_H);
+}
+
+void addScrollZone(int16_t x, int16_t y, int16_t w, int16_t h) {
+  if (!HAS_TOUCH || !collecting || zoneCount >= MAX_ZONES) return;
+  zones[zoneCount++] = {x, y, w, h, '\0', true};
+}
+
+// Teclado numerico en el area de contenido de las pantallas de captura.
+constexpr int16_t ENTRY_BOX_Y = 48;
+constexpr int16_t ENTRY_BOX_H = 54;
+constexpr int16_t NUMPAD_X = CONTENT_X + 8;
+constexpr int16_t NUMPAD_Y = 108;
+constexpr int16_t NUMPAD_KEY_W = 86;
+constexpr int16_t NUMPAD_GAP = 5;
+constexpr int16_t NUMPAD_KEY_H = 47;
+constexpr int16_t NUMPAD_STEP_Y = 51;
+
+// Botones bajo la mascota.
+constexpr int16_t ACTION_X = PANEL_X + 6;
+constexpr int16_t ACTION_Y = PET_Y + PET_H + 3;
+constexpr int16_t ACTION_W = PANEL_W - 12;
+constexpr int16_t ACTION_H = PANEL_Y + PANEL_H - ACTION_Y - 5;
 
 // ---------------------------------------------------------------- Basicos
 
@@ -104,14 +130,6 @@ void bar(int16_t x, int16_t y, int16_t w, int16_t h, float ratio,
   } else if (filled > 0) {
     canvas->fillCircle(x + h / 2, y + h / 2, h / 2, color);
   }
-}
-
-void button(int16_t y, const char* label, bool enabled, uint16_t color) {
-  card(CONTENT_X + 24, y, CONTENT_W - 48, 40, enabled ? color : C_PANEL_HI,
-       enabled ? color : C_EDGE);
-  // La deshabilitada tambien responde para que Gotchi explique por que no.
-  addZone(CONTENT_X + 24, y, CONTENT_W - 48, 40, '#');
-  text(label, MID_X, y + 20, F_BOLD, enabled ? C_DARK : C_MUTED, MC_DATUM);
 }
 
 String phoneText(const char* digits, bool placeholders) {
@@ -340,7 +358,7 @@ void renderHeader(const AppState& state) {
 
 // Botones bajo la mascota. `key` es la tecla interna que ejecutan; 'H' vuelve
 // al inicio. Nunca se dibuja: el usuario solo ve la etiqueta.
-enum class Look : uint8_t { MAIN, PLAIN, DANGER };
+enum class Look : uint8_t { MAIN, PLAIN, DANGER, OFF };
 
 struct Action {
   const char* label;
@@ -356,9 +374,21 @@ void actionsFor(const AppState& state, Action (&actions)[MAX_ACTIONS]) {
       break;
     case Screen::QR_AMOUNT:
     case Screen::PHONE_NUMBER:
-    case Screen::PHONE_AMOUNT:
-      actions[0] = {"Inicio", 'H', Look::PLAIN};
+    case Screen::PHONE_AMOUNT: {
+      const bool qr = state.screen == Screen::QR_AMOUNT;
+      const bool enabled =
+          state.screen == Screen::PHONE_NUMBER
+              ? strlen(state.phone) == PHONE_DIGITS
+              : state.amount > 0 || (qr && state.kind == PayType::QR);
+      const char* label = state.screen == Screen::PHONE_NUMBER ? "Siguiente"
+                          : !qr                                ? "Siguiente"
+                          : state.kind == PayType::LINK ? "Crear enlace"
+                          : !state.amount               ? "Monto libre"
+                                                        : "Generar QR";
+      actions[0] = {label, '#', enabled ? Look::MAIN : Look::OFF};
+      actions[1] = {"Inicio", 'H', Look::PLAIN};
       break;
+    }
     case Screen::QR_WAIT:
       actions[0] = {"Cancelar", '*', Look::DANGER};
       break;
@@ -399,7 +429,8 @@ void actionsFor(const AppState& state, Action (&actions)[MAX_ACTIONS]) {
       actions[1] = {"Inicio", '*', Look::PLAIN};
       break;
     case Screen::PHONE_CONFIRM:
-      actions[0] = {"Volver", '*', Look::PLAIN};
+      actions[0] = {"Enviar", '#', Look::MAIN};
+      actions[1] = {"Volver", '*', Look::PLAIN};
       break;
     case Screen::HISTORY: {
       uint8_t n = 0;
@@ -427,7 +458,8 @@ void actionsFor(const AppState& state, Action (&actions)[MAX_ACTIONS]) {
       actions[1] = {"Inicio", '*', Look::PLAIN};
       break;
     case Screen::SETTINGS:
-      actions[0] = {"Inicio", '*', Look::PLAIN};
+      actions[0] = {"Mas", 'N', Look::MAIN};
+      actions[1] = {"Inicio", '*', Look::PLAIN};
       break;
     case Screen::INFO:
       actions[0] = {"Volver", '*', Look::PLAIN};
@@ -448,12 +480,21 @@ void renderActions(const AppState& state, int16_t x, int16_t y, int16_t w,
   constexpr int16_t GAP = 4;
   const uint8_t rows = count <= 2 ? 1 : 2;
   const int16_t rowH = (h - (rows - 1) * GAP) / rows;
-  const int16_t halfW = (w - GAP) / 2;
   for (uint8_t i = 0; i < count; ++i) {
     const uint8_t row = count <= 2 ? 0 : i / 2;
     const bool full = count == 1 || (count == 3 && i == 2);
-    const int16_t bx = full ? x : x + (i % 2) * (halfW + GAP);
-    const int16_t bw = full ? w : halfW;
+    int16_t bx = x, bw = w;
+    if (!full) {
+      // Cada pareja de botones reparte el ancho segun sus textos.
+      const uint8_t first = i & ~1;
+      canvas->setFreeFont(F_SMALL);
+      const int need0 = canvas->textWidth(actions[first].label) + 18;
+      const int need1 = canvas->textWidth(actions[first + 1].label) + 18;
+      const int16_t firstW = constrain((w - GAP) * need0 / (need0 + need1), 56,
+                                       w - GAP - 56);
+      bx = i % 2 == 0 ? x : x + firstW + GAP;
+      bw = i % 2 == 0 ? firstW : w - firstW - GAP;
+    }
     const int16_t by = y + row * (rowH + GAP);
     const Action& action = actions[i];
     const uint16_t fill = action.look == Look::MAIN ? C_GOLD : C_PANEL_HI;
@@ -462,13 +503,30 @@ void renderActions(const AppState& state, int16_t x, int16_t y, int16_t w,
                                                         : C_EDGE;
     const uint16_t ink = action.look == Look::MAIN     ? C_DARK
                          : action.look == Look::DANGER ? C_CORAL
+                         : action.look == Look::OFF    ? C_MUTED
                                                        : C_TEXT;
     card(bx, by, bw, rowH, fill, edge);
-    canvas->setFreeFont(F_SMALL);
-    if (canvas->textWidth(action.label) <= bw - 8) {
-      text(action.label, bx + bw / 2, by + rowH / 2, F_SMALL, ink, MC_DATUM);
-    } else {
-      tiny(action.label, bx + bw / 2, by + rowH / 2 + 1, ink, MC_DATUM);
+    const int16_t cx = bx + bw / 2, cy = by + rowH / 2;
+    const GFXfont* fonts[] = {F_BOLD, F_SMALL};
+    bool drawn = false;
+    for (const GFXfont* font : fonts) {
+      canvas->setFreeFont(font);
+      if (canvas->textWidth(action.label) <= bw - 10) {
+        text(action.label, cx, cy, font, ink, MC_DATUM);
+        drawn = true;
+        break;
+      }
+    }
+    if (!drawn) {
+      // Si no cabe, se parte en dos lineas cuando el boton es alto.
+      const String full(action.label);
+      const int space = full.indexOf(' ');
+      if (rowH >= 40 && space > 0) {
+        text(full.substring(0, space), cx, cy - 11, F_SMALL, ink, MC_DATUM);
+        text(full.substring(space + 1), cx, cy + 11, F_SMALL, ink, MC_DATUM);
+      } else {
+        tiny(full, cx, cy + 1, ink, MC_DATUM);
+      }
     }
     addZone(bx, by, bw, rowH, action.key);
   }
@@ -477,13 +535,13 @@ void renderActions(const AppState& state, int16_t x, int16_t y, int16_t w,
 // ---------------------------------------------------------- Panel mascota
 
 void renderBubble() {
-  const int16_t x = PANEL_X + 6, y = PANEL_Y + 5, w = PANEL_W - 12, h = 46;
+  const int16_t x = PANEL_X + 6, y = PANEL_Y + 3, w = PANEL_W - 12, h = 36;
   canvas->fillRect(PANEL_X + 2, PANEL_Y + 2, PANEL_W - 4, PET_Y - PANEL_Y - 2,
                    C_PANEL);
   if (!bubbleText[0]) return;
   canvas->fillRoundRect(x, y, w, h, 12, C_TEXT);
-  canvas->fillTriangle(x + w / 2 - 8, y + h - 1, x + w / 2 + 8, y + h - 1,
-                       x + w / 2 + 2, y + h + 6, C_TEXT);
+  canvas->fillTriangle(x + w / 2 - 7, y + h - 1, x + w / 2 + 7, y + h - 1,
+                       x + w / 2 + 2, y + h + 4, C_TEXT);
 
   // Reparte el texto en un maximo de dos lineas.
   canvas->setFreeFont(F_SMALL);
@@ -499,8 +557,8 @@ void renderBubble() {
   }
   const String first = split < 0 ? full : full.substring(0, split);
   const String second = split < 0 ? String() : full.substring(split + 1);
-  text(first, x + w / 2, y + 13, F_SMALL, C_DARK, MC_DATUM);
-  text(second, x + w / 2, y + 33, F_SMALL, C_DARK, MC_DATUM);
+  text(first, x + w / 2, y + 10, F_SMALL, C_DARK, MC_DATUM);
+  text(second, x + w / 2, y + 26, F_SMALL, C_DARK, MC_DATUM);
 }
 
 void renderStats(const AppState& state) {
@@ -518,49 +576,36 @@ void renderStats(const AppState& state) {
   bar(x + 58, y + 23, 102, 9, levelProgress(paid), C_VIOLET);
 }
 
-bool numpadScreen(Screen screen) {
-  return HAS_TOUCH && (screen == Screen::QR_AMOUNT ||
-                       screen == Screen::PHONE_NUMBER ||
-                       screen == Screen::PHONE_AMOUNT);
-}
-
-// Digitos del 1 al 9, Borrar y 0 (el 0 ocupa dos columnas). Confirmar es el
-// boton grande del contenido.
-void renderNumpad(const AppState& state) {
-  (void)state;
+// Teclado grande de la pantalla de captura: 1 a 9, Borrar y 0 (dos columnas).
+void renderNumpad() {
   const char keys[] = "123456789*0";
   for (uint8_t i = 0; i < 11; ++i) {
     const char key = keys[i];
-    const int16_t x = PANEL_X + 6 + (i % 3) * NUMPAD_STEP_X;
+    const int16_t x = NUMPAD_X + (i % 3) * (NUMPAD_KEY_W + NUMPAD_GAP);
     const int16_t y = NUMPAD_Y + (i / 3) * NUMPAD_STEP_Y;
-    const int16_t w = key == '0' ? NUMPAD_STEP_X + NUMPAD_W : NUMPAD_W;
-    card(x, y, w, NUMPAD_H, key == '*' ? C_PANEL_HI : C_DARK, C_EDGE);
+    const int16_t w =
+        key == '0' ? NUMPAD_KEY_W * 2 + NUMPAD_GAP : NUMPAD_KEY_W;
+    card(x, y, w, NUMPAD_KEY_H, key == '*' ? C_PANEL_HI : C_DARK, C_EDGE);
     if (key == '*') {
-      text("Borrar", x + w / 2, y + NUMPAD_H / 2, F_SMALL, C_CORAL, MC_DATUM);
+      text("Borrar", x + w / 2, y + NUMPAD_KEY_H / 2, F_BOLD, C_CORAL,
+           MC_DATUM);
     } else {
-      text(String(key), x + w / 2, y + NUMPAD_H / 2, F_TITLE, C_TEXT,
+      text(String(key), x + w / 2, y + NUMPAD_KEY_H / 2, F_BIG, C_TEXT,
            MC_DATUM);
     }
-    addZone(x, y, w, NUMPAD_H, key);
+    addZone(x, y, w, NUMPAD_KEY_H, key);
   }
 }
 
 void renderPanel(const AppState& state) {
   card(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, C_PANEL, C_EDGE);
   renderBubble();
-  if (numpadScreen(state.screen)) {
-    renderNumpad(state);
-    renderActions(state, PANEL_X + 6, NUMPAD_Y + 4 * NUMPAD_STEP_Y + 2,
-                  PANEL_W - 12, 36);
-    return;
-  }
   if (state.screen == Screen::HOME) {
     renderStats(state);
     // Tocar a Gotchi lo acaricia.
     addZone(PET_X, PET_Y, PET_W, PET_H, '0');
   } else {
-    renderActions(state, PANEL_X + 6, PET_Y + PET_H + 5, PANEL_W - 12,
-                  PANEL_Y + PANEL_H - (PET_Y + PET_H + 5) - 6);
+    renderActions(state, ACTION_X, ACTION_Y, ACTION_W, ACTION_H);
   }
 }
 
@@ -598,10 +643,10 @@ void renderQrScreen(const AppState& state) {
   } else {
     fitted(amount, SIDE_X, 21, PANEL_W - 6, C_GOLD);
   }
-  card(PANEL_X, PANEL_Y, PANEL_W, 212, C_PANEL, C_EDGE);
+  card(PANEL_X, PANEL_Y, PANEL_W, 194, C_PANEL, C_EDGE);
   renderBubble();
 
-  renderActions(state, PANEL_X + 6, 258, PANEL_W - 12, 56);
+  renderActions(state, PANEL_X + 6, 240, PANEL_W - 12, 74);
 
   if (state.confirm == Confirm::PAID) {
     card(10, 106, AREA_W - 20, 108, C_PANEL, C_MINT);
@@ -704,63 +749,53 @@ void renderHome() {
   }
 }
 
-void renderAmountEntry(const AppState& state) {
-  card(CONTENT_X + 10, 80, CONTENT_W - 20, 70, C_DARK,
-       accentFor(state.screen));
-  fitted(uiMoney(state.amount), MID_X, 116, CONTENT_W - 40,
-         state.amount ? C_GOLD : C_MUTED);
-  const bool qr = state.screen == Screen::QR_AMOUNT;
-  const char* label = qr && state.kind == PayType::LINK ? "Crear enlace"
-                      : qr && !state.amount            ? "Monto libre"
-                      : qr                             ? "Generar QR"
-                                                       : "Siguiente";
-  // Un QR admite monto libre: lo escribe quien paga.
-  const bool enabled =
-      state.amount > 0 || (qr && state.kind == PayType::QR);
-  button(198, label, enabled, accentFor(state.screen));
+// Monto o telefono tecleado: la fuente mas grande que quepa, sin pasar de 18 pt
+// para dejar sitio a la linea de ayuda.
+void entryText(const String& value, uint16_t color) {
+  const GFXfont* fonts[] = {F_BIG, F_TITLE, F_BOLD};
+  const GFXfont* chosen = F_BOLD;
+  for (const GFXfont* font : fonts) {
+    canvas->setFreeFont(font);
+    if (canvas->textWidth(value) <= CONTENT_W - 36) {
+      chosen = font;
+      break;
+    }
+  }
+  text(value, MID_X, ENTRY_BOX_Y + 20, chosen, color, MC_DATUM);
 }
 
-void renderPhoneEntry(const AppState& state) {
-  card(CONTENT_X + 10, 90, CONTENT_W - 20, 66, C_DARK,
+// Monto o telefono que se esta tecleando, con una linea de ayuda.
+void renderEntryBox(const AppState& state) {
+  card(CONTENT_X + 8, ENTRY_BOX_Y, CONTENT_W - 16, ENTRY_BOX_H, C_DARK,
        accentFor(state.screen));
-  fitted(phoneText(state.phone, true), MID_X, 123, CONTENT_W - 36,
-         state.phone[0] ? C_TEXT : C_MUTED);
-  const size_t length = strlen(state.phone);
-  for (size_t i = 0; i < PHONE_DIGITS; ++i) {
-    canvas->fillCircle(MID_X - 90 + i * 20, 176, 5,
-                       i < length ? accentFor(state.screen) : C_EDGE);
+  String hint;
+  uint16_t hintColor = C_MUTED;
+  if (state.screen == Screen::PHONE_NUMBER) {
+    entryText(phoneText(state.phone, true), state.phone[0] ? C_TEXT : C_MUTED);
+    hint = String(strlen(state.phone)) + " de " + String(PHONE_DIGITS) +
+           " digitos";
+  } else {
+    entryText(uiMoney(state.amount), state.amount ? C_GOLD : C_MUTED);
+    if (state.screen == Screen::PHONE_AMOUNT) {
+      hint = "A: " + phoneText(state.phone, false);
+    } else if (state.settings.demo) {
+      hint = "MODO DEMO: no es un cobro real";
+      hintColor = C_CORAL;
+    } else if (netSimulated()) {
+      hint = "SERVIDOR SIMULADO: no es real";
+      hintColor = C_CORAL;
+    } else if (state.kind == PayType::LINK) {
+      hint = "El enlace no vence";
+    } else {
+      hint = "Vigencia: " + String(state.settings.validMinutes) + " min";
+    }
   }
-  button(204, "Siguiente",
-         length == PHONE_DIGITS, accentFor(state.screen));
+  tiny(hint, MID_X, ENTRY_BOX_Y + 43, hintColor, MC_DATUM);
 }
 
 void renderEntryScreen(const AppState& state) {
-  switch (state.screen) {
-    case Screen::QR_AMOUNT:
-      text("Monto a cobrar", MID_X, 62, F_BOLD, C_MUTED, MC_DATUM);
-      tiny(state.kind == PayType::LINK
-               ? String("El enlace no vence")
-               : "Vigencia: " + String(state.settings.validMinutes) + " min",
-           MID_X, 252, C_MUTED, MC_DATUM);
-      tiny(state.settings.demo ? "MODO DEMO: no es un cobro real"
-           : netSimulated()    ? "SERVIDOR SIMULADO: no es real"
-                               : "Cobro real por LoRa",
-           MID_X, 272,
-           state.settings.demo || netSimulated() ? C_CORAL : C_MUTED,
-           MC_DATUM);
-      renderAmountEntry(state);
-      break;
-    case Screen::PHONE_AMOUNT:
-      text("Monto a cobrar", MID_X, 62, F_BOLD, C_MUTED, MC_DATUM);
-      tiny("A: " + phoneText(state.phone, false), MID_X, 172, C_TEXT,
-           MC_DATUM);
-      renderAmountEntry(state);
-      break;
-    default:
-      text("Numero a 10 digitos", MID_X, 66, F_BOLD, C_MUTED, MC_DATUM);
-      renderPhoneEntry(state);
-      break;
-  }
+  renderEntryBox(state);
+  renderNumpad();
 }
 
 void renderSuccessAmount(const AppState& state, float progress) {
@@ -804,11 +839,10 @@ void renderPhoneConfirm(const AppState& state) {
   text("Solicitud de cobro", MID_X, 66, F_BOLD, C_MUTED, MC_DATUM);
   fitted(uiMoney(state.amount), MID_X, 112, CONTENT_W - 30, C_GOLD);
   text(phoneText(state.phone, false), MID_X, 154, F_TITLE, C_TEXT, MC_DATUM);
-  button(194, "Enviar solicitud", true, C_SKY);
-  tiny("Llegara al celular por CoDi.", MID_X, 252, C_TEXT, MC_DATUM);
+  tiny("Llegara al celular por CoDi.", MID_X, 214, C_TEXT, MC_DATUM);
   tiny("Vigencia: " +
            String(max<int>(6, state.settings.validMinutes)) + " min",
-       MID_X, 272, C_MUTED, MC_DATUM);
+       MID_X, 240, C_MUTED, MC_DATUM);
 }
 
 // Tiempo restante del cobro por telefono.
@@ -1030,19 +1064,23 @@ void renderSettings(const AppState& state) {
                             : String("Silencio"),
       String(state.settings.brightness) + " de " + String(BRIGHTNESS_LEVELS),
       touchCalibrated() ? "OK" : "Falta"};
-  // Las filas se reparten el alto disponible, sean 7 u 8.
-  constexpr int16_t STEP = CONTENT_H / SETTINGS_ROWS;
+  // Las filas son altas; el boton Mas pasa de pagina.
+  addScrollZone(CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H);
+  canvas->setViewport(CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H, false);
+  const int16_t rowW = CONTENT_W;
   for (int i = 0; i < SETTINGS_ROWS; ++i) {
-    const int16_t y = CONTENT_Y + i * STEP;
+    const int16_t y = CONTENT_Y - settingsScroll + i * SETTINGS_STEP;
+    if (y + SETTINGS_STEP < CONTENT_Y || y > CONTENT_Y + CONTENT_H) continue;
     const bool asking = i == 4 && state.confirm == Confirm::CLEAR_DEMO;
-    card(CONTENT_X, y, CONTENT_W, STEP - 3, C_PANEL, asking ? C_CORAL : C_EDGE);
-    addZone(CONTENT_X, y, CONTENT_W, STEP - 3, '1' + i);
-    const int16_t middle = y + (STEP - 3) / 2;
-    canvas->fillRoundRect(CONTENT_X + 2, y + 6, 4, STEP - 15, 2, C_PINK);
-    text(labels[i], CONTENT_X + 16, middle, F_SMALL, C_TEXT);
-    tiny(values[i], CONTENT_X + CONTENT_W - 10, middle + 1,
+    const int16_t h = SETTINGS_STEP - 4;
+    card(CONTENT_X, y, rowW, h, C_PANEL, asking ? C_CORAL : C_EDGE);
+    const int16_t middle = y + h / 2;
+    canvas->fillRoundRect(CONTENT_X + 2, y + 9, 4, h - 18, 2, C_PINK);
+    text(labels[i], CONTENT_X + 16, middle, F_BOLD, C_TEXT);
+    tiny(values[i], CONTENT_X + rowW - 10, middle + 1,
          asking ? C_CORAL : C_GOLD, MR_DATUM);
   }
+  canvas->resetViewport();
 }
 
 void renderInfo() {
@@ -1171,13 +1209,106 @@ void uiDrawScreen(const AppState& state) {
   collecting = false;
 }
 
-bool uiNumpadShown(Screen screen) { return numpadScreen(screen); }
+bool uiScrollable(Screen screen) { return screen == Screen::SETTINGS; }
+
+void uiScrollReset() { settingsScroll = 0; }
+
+static bool scrollTo(const AppState& state, int target) {
+  if (!uiScrollable(state.screen)) return false;
+  const int16_t next =
+      constrain(target, 0, static_cast<int>(settingsMaxScroll()));
+  if (next == settingsScroll) return false;
+  settingsScroll = next;
+  renderContent(state);
+  flushArea(CONTENT_X, CONTENT_Y, CONTENT_W, CONTENT_H);
+  return true;
+}
+
+// Pasa de pagina, cinco filas cada vez; desde el final vuelve al principio.
+bool uiScrollPage(const AppState& state) {
+  return scrollTo(state, settingsScroll < settingsMaxScroll()
+                             ? settingsScroll + 5 * SETTINGS_STEP
+                             : 0);
+}
+
+// ------------------------------------------------------- Destello del toque
+// Un aro suave que crece y se apaga en el punto tocado. Se dibuja directo en la
+// TFT y se borra copiando de nuevo esa zona del lienzo.
+
+namespace {
+
+struct Flash {
+  bool active = false;
+  int16_t x = 0, y = 0;
+  uint32_t start = 0;
+  int8_t frame = -1;
+};
+Flash flash;
+constexpr uint32_t FLASH_MS = 200;
+constexpr int16_t FLASH_R = 30;
+
+uint16_t mix565(uint16_t fg, uint16_t bg, uint8_t alpha) {
+  auto channel = [&](int shift, int mask) {
+    const int f = (fg >> shift) & mask, b = (bg >> shift) & mask;
+    return ((f * alpha + b * (255 - alpha)) / 255) & mask;
+  };
+  return (channel(11, 31) << 11) | (channel(5, 63) << 5) | channel(0, 31);
+}
+
+void flashClear() {
+  const int16_t x0 = max<int16_t>(0, flash.x - FLASH_R - 1);
+  const int16_t y0 = max<int16_t>(0, flash.y - FLASH_R - 1);
+  const int16_t x1 = min<int16_t>(SCREEN_W, flash.x + FLASH_R + 2);
+  const int16_t y1 = min<int16_t>(SCREEN_H, flash.y + FLASH_R + 2);
+  flushArea(x0, y0, x1 - x0, y1 - y0);
+}
+
+void flashDraw(int8_t frame) {
+  const uint8_t alpha[] = {150, 110, 70, 35};
+  const int16_t radius = 6 + frame * 7;
+  const uint16_t color = mix565(C_TEXT, canvas->readPixel(flash.x, flash.y),
+                                alpha[frame]);
+  screen->drawCircle(flash.x, flash.y, radius, color);
+  screen->drawCircle(flash.x, flash.y, radius - 1, color);
+}
+
+}  // namespace
+
+void uiTouchFlash(int16_t x, int16_t y) {
+  if (flash.active) flashClear();
+  flash = {true, x, y, millis(), 0};
+  flashDraw(0);
+}
+
+void uiTouchFlashUpdate(uint32_t now) {
+  if (!flash.active) return;
+  const uint32_t age = now - flash.start;
+  if (age >= FLASH_MS) {
+    flashClear();
+    flash.active = false;
+    return;
+  }
+  const int8_t frame = age * 4 / FLASH_MS;
+  if (frame == flash.frame) return;
+  flash.frame = frame;
+  flashClear();
+  flashDraw(frame);
+}
 
 bool uiTouchKey(int16_t x, int16_t y, char& key) {
   for (int i = zoneCount - 1; i >= 0; --i) {
     const Zone& zone = zones[i];
     if (x >= zone.x && x < zone.x + zone.w && y >= zone.y &&
         y < zone.y + zone.h) {
+      if (zone.scroll) {
+        const int16_t at = y - CONTENT_Y + settingsScroll;
+        const int16_t row = at / SETTINGS_STEP;
+        if (row >= SETTINGS_ROWS || at % SETTINGS_STEP >= SETTINGS_STEP - 4) {
+          return false;  // hueco entre filas
+        }
+        key = '1' + row;
+        return true;
+      }
       key = zone.key;
       return true;
     }
@@ -1193,15 +1324,14 @@ void uiDrawContent(const AppState& state) {
 }
 
 void uiDrawEntry(const AppState& state) {
-  const bool phone = state.screen == Screen::PHONE_NUMBER;
-  if (phone) {
-    renderPhoneEntry(state);
-    flushArea(CONTENT_X + 10, 90, CONTENT_W - 20, 156);
-  } else {
-    renderAmountEntry(state);
-    flushArea(CONTENT_X + 10, 80, CONTENT_W - 20, 70);
-    flushArea(CONTENT_X + 24, 198, CONTENT_W - 48, 40);
-  }
+  renderEntryBox(state);
+  flushArea(CONTENT_X + 8, ENTRY_BOX_Y, CONTENT_W - 16, ENTRY_BOX_H);
+  // El boton principal cambia de etiqueta y de estado al teclear.
+  canvas->fillRect(PANEL_X + 2, ACTION_Y - 3, PANEL_W - 4,
+                   PANEL_Y + PANEL_H - ACTION_Y - 1, C_PANEL);
+  renderActions(state, ACTION_X, ACTION_Y, ACTION_W, ACTION_H);
+  flushArea(PANEL_X + 2, ACTION_Y - 3, PANEL_W - 4,
+            PANEL_Y + PANEL_H - ACTION_Y - 1);
 }
 
 void uiDrawHeader(const AppState& state) {

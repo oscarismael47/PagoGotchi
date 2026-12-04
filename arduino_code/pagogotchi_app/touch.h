@@ -4,9 +4,11 @@
 
 #include <TFT_eSPI.h>
 
+enum class TouchPhase : uint8_t { DOWN, MOVE, UP };
+
 struct TouchEvent {
   int16_t x, y;  // coordenadas de la pantalla (480 x 320)
-  bool hold;     // segundo evento al mantener el dedo
+  TouchPhase phase;
 };
 
 // Carga la calibracion guardada. Devuelve false si falta.
@@ -16,7 +18,7 @@ bool touchCalibrated();
 // `ask`, si no hay toques en `firstMs` se rinde y no vuelve a preguntar al
 // encender. Devuelve true si quedo calibrada.
 bool touchCalibrate(bool ask = false);
-// Un evento por cada toque nuevo; mantener el dedo da otro evento con `hold`.
+// Un evento por llamada: DOWN al tocar, MOVE al arrastrar y UP al soltar.
 bool touchPoll(TouchEvent& event);
 // Ultima lectura de presion, para diagnostico.
 uint16_t touchPressure();

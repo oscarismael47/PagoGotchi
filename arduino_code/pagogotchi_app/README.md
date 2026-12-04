@@ -56,12 +56,16 @@ donde la libreria de Heltec guarda la licencia.
 
 ## Tactil
 
-Se toca todo: una tarjeta del inicio abre ese menu (Ajustes es el engrane arriba a la derecha), una fila del historial o de
-ajustes la abre y tocar a Gotchi lo acaricia. Bajo el avatar aparecen los
-botones de cada pantalla (Inicio, Volver, Cancelar, Siguiente...); en el inicio
-ahi se ven Energia y Nivel. En las pantallas de monto y telefono el panel de
-Gotchi se cambia por un teclado de digitos en pantalla con un boton Inicio abajo
-(la mascota no se dibuja ahi). La primera vez pide tocar cuatro cruces; si en 10 s no hay toques lo omite
+Se toca todo: una tarjeta del inicio abre ese menu (Ajustes es el engrane arriba
+a la derecha), una fila del historial o de ajustes la abre y tocar a Gotchi lo
+acaricia. Bajo el avatar aparecen los botones de cada pantalla (Inicio, Volver,
+Cancelar, Generar QR...); en el inicio ahi se ven Energia y Nivel. En las
+pantallas de monto y telefono el teclado de digitos es grande y ocupa el
+contenido, y Gotchi sigue visible con sus botones. Cada toque deja un destello suave en el punto pulsado. Ajustes tiene
+los botones Mas (cinco filas por vez; desde el final vuelve al principio) e
+Inicio; no hay arrastre ni barra. El tactil se lee con una rutina propia y rapida (`readPoint` en
+`touch.cpp`), porque `getTouch` de la libreria tarda unos 30 ms y descarta
+toques dudosos. La primera vez pide tocar cuatro cruces; si en 10 s no hay toques lo omite
 y no vuelve a preguntar. Se repite en Ajustes 8 (**Calibrar tactil**) o con `C`
 por serie. `X<x>,<y>` por serie simula un toque y `?` informa `tactil=` y `z=`.
 Sin tactil ni teclado, `HAS_TOUCH` en `false` quita el teclado en pantalla.
@@ -259,6 +263,7 @@ A 115200 baudios:
 | `V` | Dibuja vistas de ejemplo en memoria y las envia como capturas, sin ejecutar acciones |
 | `S` | Captura de la pantalla actual |
 | `A` | Toca el siguiente sonido, sin ejecutar acciones |
+| `D` | Registro de los ultimos 12 arranques: motivo, etapa alcanzada, duracion y voltaje de la bateria (inicial y minimo) |
 | `E` | Desde el inicio, muestra la evolucion al siguiente nivel sin escribir en la microSD; despues vuelve la forma real |
 | `P` | Desde el inicio, muestra la animacion de cobro sin cobrar ni escribir |
 | `F` | Recibe un archivo de la mascota (lo usa `enviar.py`) |
@@ -285,6 +290,7 @@ las pruebas.
 | `protocol.cpp` | Cifrado y mensajes del protocolo 3 |
 | `lora_link.cpp` | Radio (identico en el gateway) |
 | `storage.cpp` | microSD y ajustes |
+| `diag.cpp` | Registro de arranques y voltaje de la bateria |
 | `keypad.cpp` | Teclado |
 | `touch.cpp` | Tactil XPT2046: lectura, toque sostenido y calibracion |
 | `audio.cpp` | Sonidos por I2S |

@@ -9,6 +9,7 @@
 #include "charges.h"
 #include "clips.h"
 #include "config.h"
+#include "diag.h"
 #include "keypad.h"
 #include "payments.h"
 #include "pet.h"
@@ -188,9 +189,8 @@ void refreshSummary(bool paid = false) {
   if (paid && level > previous) startEvolution(previous, level);
 }
 
-// En las pantallas de captura el panel de la mascota lleva el teclado en
-// pantalla.
-bool petVisible(Screen screen) { return !uiNumpadShown(screen); }
+// Gotchi se dibuja en todas las pantallas.
+bool petVisible(Screen) { return true; }
 
 // Brillo de la pantalla por PWM (nivel 1 a BRIGHTNESS_LEVELS).
 void backlightSet(uint8_t level) {
@@ -210,6 +210,9 @@ void redraw() {
 }
 
 void go(Screen screen) {
+  if (screen == Screen::SETTINGS && state.screen != Screen::SETTINGS) {
+    uiScrollReset();
+  }
   state.screen = screen;
   state.confirm = Confirm::NONE;
   petSetActivity(activityFor(screen));
@@ -445,7 +448,8 @@ void keyHome(char key) {
 void keyAmount(char key) {
   if (editAmount(key)) return;
   if (key == '*') {
-    go(Screen::HOME);
+    // Con tactil, Borrar sin nada que borrar no saca de la pantalla.
+    if (!HAS_TOUCH) go(Screen::HOME);
     return;
   }
   if (key != '#') return;
@@ -633,7 +637,7 @@ void handleKey(char key) {
       break;
     case Screen::PHONE_NUMBER:
       if (editPhone(key)) break;
-      if (key == '*') go(Screen::HOME);
+      if (key == '*' && !HAS_TOUCH) go(Screen::HOME);
       if (key == '#') {
         if (strlen(state.phone) != PHONE_DIGITS) {
           fail("Faltan digitos");
@@ -645,7 +649,7 @@ void handleKey(char key) {
       break;
     case Screen::PHONE_AMOUNT:
       if (editAmount(key)) break;
-      if (key == '*') go(Screen::PHONE_NUMBER);
+      if (key == '*' && !HAS_TOUCH) go(Screen::PHONE_NUMBER);
       if (key == '#') {
         if (state.amount == 0) {
           fail("Pon un monto primero");
@@ -743,15 +747,14 @@ void onKey(const KeyEvent& event) {
   handleKey(event.key);
 }
 
-// Un toque ejecuta lo que hay en ese punto; el boton Inicio usa la tecla 'H'.
-// Mantener el dedo no hace nada especial.
-void onTouch(const TouchEvent& touch) {
-  if (touch.hold) return;
+// Ejecuta lo que hay en ese punto. Teclas internas: 'H' Inicio, 'G' engrane,
+// 'N' Mas en Ajustes.
+void touchAction(int16_t x, int16_t y) {
   char key;
-  if (!uiTouchKey(touch.x, touch.y, key)) {
+  if (!uiTouchKey(x, y, key)) {
     // Un toque en vacio solo despierta a Gotchi.
     lastKeyAt = millis();
-    if (!touch.hold && petSleeping()) {
+    if (petSleeping()) {
       petSetSleeping(false);
       audioPlay(Sfx::WAKE);
       petReact(Reaction::WAKE);
@@ -761,6 +764,10 @@ void onTouch(const TouchEvent& touch) {
   }
   if (key == 'H') {
     onKey({'*', true});  // Inicio
+  } else if (key == 'N') {
+    // Mas: siguiente pagina de Ajustes.
+    audioPlay(Sfx::KEY);
+    uiScrollPage(state);
   } else if (key == 'G') {
     // Engrane del encabezado: abre Ajustes salvo con un cobro en curso.
     lastKeyAt = millis();
@@ -774,6 +781,14 @@ void onTouch(const TouchEvent& touch) {
   } else {
     onKey({key, false});
   }
+}
+
+// Cada pulsacion se ejecuta al tocar y deja un destello suave.
+void onTouch(const TouchEvent& touch) {
+  if (touch.phase != TouchPhase::DOWN) return;
+  lastKeyAt = millis();
+  uiTouchFlash(touch.x, touch.y);
+  touchAction(touch.x, touch.y);
 }
 
 // ------------------------------------------------- Resultados del gateway
@@ -1305,6 +1320,7 @@ void previewEvolution() {
 // T = probar el protocolo LoRa sin llamar a Pey, A = siguiente sonido,
 // E = siguiente evolucion de prueba, P = animacion de cobro sin cobrar,
 // F = recibir un archivo de la mascota, C = calibrar el tactil,
+// D = registro de arranques y voltaje de la bateria,
 // X<x>,<y> = simular un toque.
 void processSerialInput() {
   if (!Serial.available()) return;
@@ -1362,6 +1378,8 @@ void processSerialInput() {
     const bool found = uiTouchKey(x, y, key);
     Serial.printf("TOQUE %d,%d -> %c\n", x, y, found ? key : '-');
     if (found) onKey({key, false});
+  } else if (c == 'D') {
+    diagPrint();
   } else if (c == 'S') {
     sendScreenshot();
   } else if (c == 'V' && state.screen == Screen::HOME) {
@@ -1386,6 +1404,12 @@ void processSerialInput() {
 
 // ------------------------------------------------------------------ Inicio
 
+// La radio arranca a la mitad de la animacion de bienvenida.
+void startRadio() {
+  diagStage(BootStage::RADIO);
+  netBegin();
+}
+
 void setup() {
   Serial.setRxBufferSize(8192);  // caben los bloques que envia enviar.py
   Serial.begin(115200);
@@ -1393,6 +1417,7 @@ void setup() {
   Serial.setTxTimeoutMs(5);
   delay(300);
   Serial.println("Iniciando PagoGotchi...");
+  diagBegin();
 
   pinMode(BOARD_LED_PIN, OUTPUT);
   digitalWrite(BOARD_LED_PIN, LOW);
@@ -1415,19 +1440,23 @@ void setup() {
     while (true) delay(1000);
   }
 
+  diagStage(BootStage::SCREEN);
+
   settingsLoad(state.settings);
   backlightSet(state.settings.brightness);
   audioSetVolume(state.settings.volume);
   if (!audioBegin()) Serial.println("AVISO: audio no disponible.");
+  diagStage(BootStage::AUDIO);
   splashBegin(tft);
   if (!storageBegin(tft.getSPIinstance(), state.settings.demo)) {
     Serial.println("AVISO: microSD no disponible.");
   }
+  diagStage(BootStage::STORAGE);
   // El nivel se fija antes de la bienvenida, que reproduce la forma oficial.
   const uint32_t paid = recordSummary().paidCount;
   petSetLevel(petLevel(paid), petAura(paid));
   audioPlay(Sfx::HELLO);
-  splashRun(tft, netBegin);
+  splashRun(tft, startRadio);
   // La primera vez pide tocar las esquinas; si no hay toques se rinde y no
   // vuelve a preguntar (Ajustes 8 o la tecla C del puerto serie lo repiten).
   if (HAS_TOUCH && !touchCalibrated()) touchCalibrate(true);
@@ -1439,16 +1468,19 @@ void setup() {
   lastKeyAt = lastSatietyTick = millis();
   go(Screen::HOME);
   petReact(Reaction::WAKE);
+  diagStage(BootStage::READY);
   Serial.println("PagoGotchi listo.");
 }
 
 void loop() {
+  diagUpdate(millis());
   netUpdate();
   updateSelfTest();
   KeyEvent event;
   if (keypadPoll(event)) onKey(event);
   TouchEvent touch;
   if (touchPoll(touch)) onTouch(touch);
+  uiTouchFlashUpdate(millis());
   processSerialInput();
 
   updateCharges();
