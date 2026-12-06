@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PagoGotchi · Cobra con QR, aunque no haya internet</title>
-<meta name="description" content="PagoGotchi es un cobrador de bolsillo con un patito de mascota: genera códigos QR de cobro CoDi sin que tu negocio necesite internet.">
+<title>PagoGotchi · Cobra sin internet: QR, teléfono o enlace</title>
+<meta name="description" content="PagoGotchi es un cobrador de bolsillo con un patito de mascota: cobra con código QR, por teléfono o con enlace de pago, sin que tu negocio necesite internet.">
 <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
-
-<header class="nav" id="top">
-  <a class="brand" href="#top"><img src="img/pato6.png" alt="" width="34" height="44"> PagoGotchi</a>
+<div id="inicio"></div>
+<header class="nav">
+  <a class="brand" href="#inicio"><img src="img/pato6.png" alt="" width="34" height="44"> PagoGotchi</a>
   <nav>
     <a href="#como">Cómo funciona</a>
     <a href="#para-quien">Para quién</a>
+    <a href="#modelo">Modelo 3D</a>
+    <a href="#tecnologia">Tecnología</a>
     <a href="#gotchi">Gotchi</a>
     <a href="#faq">Preguntas</a>
   </nav>
@@ -23,8 +25,8 @@
 <section class="hero">
   <div class="hero-text">
     <span class="pill">Proyecto mexicano en desarrollo</span>
-    <h1>Cobra con QR,<br><em>aunque no haya internet.</em></h1>
-    <p class="lead">PagoGotchi es un cobrador de bolsillo con un patito de mascota. Escribes el monto, aparece un código QR <strong>CoDi</strong> y tu cliente paga con la app de su banco. Tú no necesitas datos ni Wi‑Fi.</p>
+    <h1>Cobra como quieras,<br><em>aunque no haya internet.</em></h1>
+    <p class="lead">PagoGotchi es un cobrador de bolsillo con un patito de mascota. Escribes el monto y eliges cómo cobrar: con un código QR <strong>CoDi</strong>, a un número de teléfono o con un enlace de pago. Tu cliente paga con la app de su banco y tú no necesitas datos ni Wi‑Fi.</p>
     <div class="cta-row">
       <a class="btn" href="#como">Descubre cómo funciona</a>
       <a class="btn ghost" href="#gotchi">Conoce a Gotchi</a>
@@ -64,7 +66,7 @@
 <section class="band dark" id="como">
   <div class="wrap">
     <h2>Así de simple</h2>
-    <p class="sub">Cuatro pasos y listo.</p>
+    <p class="sub">Cuatro pasos y listo. Aquí, un cobro con código QR; por teléfono o con enlace de pago es igual de fácil.</p>
     <ol class="steps">
       <li><img src="img/12_monto.gif" alt="Gotchi con una calculadora" loading="lazy"><span class="num">1</span><h3>Escribe el monto</h3><p>Con la pantalla táctil, en segundos.</p></li>
       <li><img src="img/10_buscando.gif" alt="Gotchi buscando señal" loading="lazy"><span class="num">2</span><h3>Pide el QR por radio</h3><p>Un punto con internet lo solicita por ti.</p></li>
@@ -78,14 +80,14 @@
   <div class="wrap">
     <h2>Lo que hace por tu negocio</h2>
     <div class="cards four">
-      <article class="card"><h3>Cobro con QR <span class="badge ok">Ya funciona</span></h3><p>Monto libre y tiempo de vigencia del código.</p></article>
+      <article class="card"><h3>Cobro con código QR <span class="badge ok">Ya funciona</span></h3><p>Monto libre y tiempo de vigencia del código. Tu cliente lo escanea con su banco.</p></article>
       <article class="card"><h3>Historial <span class="badge ok">Ya funciona</span></h3><p>Cada cobro queda guardado en la tarjeta de memoria.</p></article>
       <article class="card"><h3>Reportes y meta semanal <span class="badge ok">Ya funciona</span></h3><p>Ventas del día y de los últimos 7 días, con una meta que Gotchi te propone.</p></article>
       <article class="card"><h3>Pantalla táctil y sonido <span class="badge ok">Ya funciona</span></h3><p>Fácil de usar con una mano, con volumen y brillo ajustables.</p></article>
       <article class="card"><h3>Batería <span class="badge ok">Ya funciona</span></h3><p>Portátil: lo llevas a donde esté la venta.</p></article>
       <article class="card"><h3>Seguro <span class="badge ok">Ya funciona</span></h3><p>Mensajes cifrados. El equipo no guarda claves de tu banco y puede desactivarse si se pierde.</p></article>
-      <article class="card"><h3>Cobro por teléfono <span class="badge soon">Próximamente</span></h3><p>Cobra a un número de celular.</p></article>
-      <article class="card"><h3>Enlace de pago <span class="badge soon">Próximamente</span></h3><p>Manda un enlace para que paguen después.</p></article>
+      <article class="card"><h3>Cobro por teléfono <span class="badge ok">Ya funciona</span></h3><p>Cobra a un número de celular.</p></article>
+      <article class="card"><h3>Enlace de pago <span class="badge ok">Ya funciona</span></h3><p>Manda un enlace para que paguen después.</p></article>
     </div>
   </div>
 </section>
@@ -122,14 +124,133 @@
   </div>
 </section>
 
+<section class="band light" id="modelo">
+  <div class="wrap">
+    <h2>Míralo por todos lados</h2>
+    <p class="sub">Arrástralo para girarlo y usa la rueda para acercar. Mueve el control para abrirlo y ver, una por una, las piezas que lleva dentro.</p>
+    <div class="viewer" id="viewer">
+      <div class="scene3d" id="scene3d" aria-label="Modelo 3D de PagoGotchi: arrastra para girarlo y usa la rueda para acercar" role="img">
+        <img class="fallback" src="img/hw/frente_real.webp" alt="PagoGotchi visto de frente">
+      </div>
+      <div class="controls">
+        <label class="open">Cerrado <input type="range" id="explode" min="0" max="100" value="0" aria-label="Abrir el equipo"> Por dentro</label>
+        <div class="btns"><button type="button" id="spin" aria-pressed="true">Giro automático</button><button type="button" id="reset">Vista de frente</button><button type="button" id="caja" aria-pressed="false">Ocultar caja</button></div>
+      </div>
+    </div>
+    <div class="cards three parts-list" id="partsList">
+      <article class="card" data-part="tft"><h3>Pantalla táctil 3.5"</h3><p>Controlador ILI9488 de 480×320 con panel táctil. Es la cara del equipo: ahí viven los menús, el QR y Gotchi.</p></article>
+      <article class="card" data-part="heltec"><h3>Heltec ESP32 LoRa 32 V4</h3><p>El cerebro y la radio: un ESP32‑S3 con chip LoRa SX1262 que habla con el gateway o el repetidor.</p></article>
+      <article class="card" data-part="sd"><h3>Tarjeta microSD</h3><p>Guarda el historial de cobros y las animaciones de Gotchi.</p></article>
+      <article class="card" data-part="max"><h3>Amplificador MAX98357A</h3><p>Da voz a Gotchi: convierte el audio digital en sonido para la bocina.</p></article>
+      <article class="card" data-part="tp"><h3>Cargador TP4056 USB‑C</h3><p>Carga la batería con un cable USB‑C común y la protege.</p></article>
+      <article class="card" data-part="bat"><h3>Batería Li‑Po 3.7 V</h3><p>1200 mAh para llevarlo contigo sin enchufes.</p></article>
+    </div>
+    <p class="note dim">El modelo es una representación: el acomodo de las piezas dentro de la caja se simplifica para mostrarlas.</p>
+  </div>
+</section>
+
+<section class="band dark" id="video">
+  <div class="wrap">
+    <h2>Míralo en acción</h2>
+    <p class="sub">Una prueba real del prototipo: arranque con Gotchi, cobro con QR, cobro por teléfono, cobro confirmado y conciliación. Las pantallas muestran el modo de demostración.</p>
+    <div class="wide-video">
+      <video controls preload="metadata" playsinline poster="media/prueba1.jpg">
+        <source src="media/prueba1.mp4" type="video/mp4">
+        Tu navegador no puede reproducir el video.
+      </video>
+    </div>
+  </div>
+</section>
+
+<section class="band dark tech" id="tecnologia">
+  <div class="wrap">
+    <h2>Por dentro: cómo funciona</h2>
+    <p class="sub">Un recorrido técnico por las piezas que hacen posible cobrar sin internet en el puesto.</p>
+
+    <div class="diagram-scroll">
+    <svg class="diagram" viewBox="0 0 1000 400" role="img" aria-labelledby="dgT dgD">
+      <title id="dgT">Diagrama de la arquitectura de PagoGotchi</title>
+      <desc id="dgD">El equipo PagoGotchi envía por radio LoRa la solicitud de cobro, opcionalmente a través de un repetidor, hasta el gateway. El gateway la pasa por internet al servidor, que consulta al proveedor de pagos y devuelve el código QR por el mismo camino. El cliente paga con la app de su banco y la confirmación regresa al equipo.</desc>
+      <defs>
+        <marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#8fa0d8"/></marker>
+      </defs>
+
+      <rect x="0" y="40" width="545" height="170" rx="22" class="zone radio"/>
+      <text x="16" y="62" class="zl radiol">ZONA SIN INTERNET · RADIO LoRa</text>
+      <rect x="545" y="40" width="455" height="170" rx="22" class="zone net"/>
+      <text x="561" y="62" class="zl netl">CON INTERNET</text>
+
+      <g class="node"><rect x="20" y="80" width="150" height="100" rx="16" class="nb a"/><text x="95" y="112" class="nt">PagoGotchi</text><text x="95" y="132" class="ns">Equipo de mano</text><text x="95" y="150" class="ns">+ Gotchi</text><text x="95" y="168" class="ns">Heltec V4</text></g>
+      <g class="node"><rect x="270" y="80" width="150" height="100" rx="16" class="nb b dash"/><text x="345" y="112" class="nt">Repetidor</text><text x="345" y="132" class="ns">Opcional</text><text x="345" y="150" class="ns">Sin claves</text><text x="345" y="168" class="ns">Amplía el alcance</text></g>
+      <g class="node"><rect x="520" y="80" width="150" height="100" rx="16" class="nb c"/><text x="595" y="112" class="nt">Gateway</text><text x="595" y="132" class="ns">Radio ⇄ Wi‑Fi</text><text x="595" y="150" class="ns">Puente sin claves</text><text x="595" y="168" class="ns">Heltec V4</text></g>
+      <g class="node"><rect x="770" y="80" width="150" height="100" rx="16" class="nb d"/><text x="845" y="112" class="nt">Servidor</text><text x="845" y="132" class="ns">Cifrado por equipo</text><text x="845" y="150" class="ns">Valida y registra</text><text x="845" y="168" class="ns">cobros</text></g>
+
+      <line x1="170" y1="130" x2="268" y2="130" class="ln radio" marker-end="url(#ar)"/>
+      <line x1="420" y1="130" x2="518" y2="130" class="ln radio" marker-end="url(#ar)"/>
+      <line x1="670" y1="130" x2="768" y2="130" class="ln net" marker-end="url(#ar)"/>
+      <text x="220" y="118" class="lt">LoRa</text><text x="470" y="118" class="lt">LoRa</text><text x="720" y="118" class="lt">Internet</text>
+
+      <circle r="6" class="pk go"><animateMotion dur="4s" repeatCount="indefinite" path="M170,130 L270,130 L420,130 L520,130 L670,130 L770,130" keyPoints="0;1" keyTimes="0;1" calcMode="linear"/></circle>
+      <circle r="6" class="pk back"><animateMotion dur="4s" begin="2s" repeatCount="indefinite" path="M770,150 L670,150 L520,150 L420,150 L270,150 L170,150" calcMode="linear"/></circle>
+
+      <g class="node"><rect x="770" y="250" width="150" height="90" rx="16" class="nb e"/><text x="845" y="282" class="nt" style="font-size:14px">Proveedor de pagos</text><text x="845" y="304" class="ns">Genera el QR CoDi</text><text x="845" y="322" class="ns">y avisa el pago</text></g>
+      <line x1="845" y1="180" x2="845" y2="248" class="ln net" marker-end="url(#ar)"/>
+      <line x1="860" y1="248" x2="860" y2="182" class="ln net dashln" marker-end="url(#ar)"/>
+
+      <g class="node"><rect x="520" y="250" width="150" height="90" rx="16" class="nb f"/><text x="595" y="282" class="nt">Cliente</text><text x="595" y="304" class="ns">Escanea el QR con</text><text x="595" y="322" class="ns">la app de su banco</text></g>
+      <line x1="768" y1="295" x2="672" y2="295" class="ln net dashln" marker-end="url(#ar)"/>
+      <text x="720" y="285" class="lt">CoDi</text>
+
+      <text x="95" y="250" class="ns tip">El QR se dibuja en la pantalla del equipo</text>
+      <text x="95" y="270" class="ns tip">y el pago confirmado regresa por radio.</text>
+    </svg>
+    </div>
+    <p class="legend"><span class="dot go"></span> Solicitud de cobro &nbsp; <span class="dot back"></span> Código QR y confirmación de pago</p>
+
+    <h3 class="tt">El recorrido de un cobro</h3>
+    <ol class="flow">
+      <li><b>Monto.</b> En la pantalla táctil escribes cuánto cobrar. El equipo arma un mensaje corto y lo cifra con una clave exclusiva de ese equipo.</li>
+      <li><b>Radio.</b> El mensaje sale por LoRa (banda de 915 MHz) hacia el gateway. Si hay un repetidor cerca, este lo retransmite para llegar más lejos.</li>
+      <li><b>Gateway.</b> Recibe el mensaje y lo reenvía por Wi‑Fi al servidor. Es un puente: no puede leerlo ni modificarlo.</li>
+      <li><b>Servidor.</b> Descifra, verifica que el equipo esté activo y ligado a una cuenta, y pide el código CoDi al proveedor de pagos. Las claves del banco viven solo aquí.</li>
+      <li><b>Respuesta.</b> El código vuelve cifrado por el mismo camino, dividido en partes pequeñas. El equipo lo reconstruye y dibuja el QR en la pantalla.</li>
+      <li><b>Pago.</b> El cliente escanea con la app de su banco. Cuando el pago se confirma, el servidor lo avisa por radio y Gotchi celebra.</li>
+    </ol>
+
+    <h3 class="tt">Las piezas</h3>
+    <div class="cards four">
+      <article class="card"><h3>Equipo de mano</h3><p>Placa Heltec ESP32 LoRa 32 V4, pantalla táctil de 3.5", tarjeta microSD para historial, bocina y batería. No tiene Wi‑Fi encendido ni guarda claves del banco.</p></article>
+      <article class="card"><h3>LoRa</h3><p>Radio de largo alcance y muy bajo consumo con chip SX1262. Transmite pocos datos, ideal para mensajes cortos como un cobro. Usamos 915 MHz, ancho de 125 kHz y 10 dBm.</p></article>
+      <article class="card"><h3>Repetidor</h3><p>Otra placa que escucha y reenvía. Revisa que el canal esté libre, descarta mensajes repetidos, limita los saltos a 3 y espera un tiempo aleatorio para no chocar con otros repetidores. No tiene claves.</p></article>
+      <article class="card"><h3>Gateway</h3><p>La placa que vive donde sí hay internet. Convierte entre radio y Wi‑Fi. No guarda claves ni el acceso al proveedor de pagos.</p></article>
+      <article class="card"><h3>Servidor</h3><p>Programa en Python que guarda cuentas y equipos, descifra los mensajes, registra cada cobro y habla con el proveedor de pagos. Si un equipo se pierde, se desactiva aquí.</p></article>
+      <article class="card"><h3>Cifrado</h3><p>Cada mensaje va cifrado y autenticado (AES‑CCM) con una clave distinta por equipo, de extremo a extremo. Los repetidores y el gateway solo ven bytes sin sentido.</p></article>
+      <article class="card"><h3>Mensajes en partes</h3><p>Un código QR no cabe en un solo paquete de radio, así que se envía en partes de unos 192 bytes. El equipo las junta y dibuja el QR por sí mismo.</p></article>
+      <article class="card"><h3>Sin cobros duplicados</h3><p>Cada mensaje lleva un contador. Si una respuesta se pierde y el equipo reintenta, el servidor reconoce el repetido y no crea otro cobro.</p></article>
+    </div>
+    <h3 class="tt">Una red que crece contigo</h3>
+    <p class="sub">PagoGotchi está pensado para escalar: no es un aparato aislado, es una red que se puede ampliar pieza por pieza y que se administra desde un solo lugar.</p>
+    <div class="diagram-scroll"><svg class="diagram" viewBox="0 0 1000 395" role="img" aria-label="Red con varios equipos, repetidores, gateways y servidores controlados desde un panel"><text x="70" y="22" class="lt">Equipos</text><text x="340" y="22" class="lt">Repetidores</text><text x="590" y="22" class="lt">Gateways</text><text x="840" y="22" class="lt">Servidor</text><line x1="98" y1="60" x2="280" y2="100" class="ln radio"/><line x1="98" y1="140" x2="280" y2="100" class="ln radio"/><line x1="98" y1="140" x2="280" y2="260" class="ln radio"/><line x1="98" y1="220" x2="280" y2="100" class="ln radio"/><line x1="98" y1="220" x2="280" y2="260" class="ln radio"/><line x1="98" y1="300" x2="280" y2="260" class="ln radio"/><line x1="98" y1="60" x2="530" y2="100" class="ln radio"/><line x1="98" y1="300" x2="530" y2="260" class="ln radio"/><line x1="400" y1="100" x2="530" y2="100" class="ln radio"/><line x1="400" y1="100" x2="530" y2="260" class="ln radio"/><line x1="400" y1="260" x2="530" y2="100" class="ln radio"/><line x1="400" y1="260" x2="530" y2="260" class="ln radio"/><g class="node"><circle cx="70" cy="60" r="28" class="nb a"/><text x="70" y="65" class="nt" style="font-size:13px">PG</text></g><g class="node"><circle cx="70" cy="140" r="28" class="nb a"/><text x="70" y="145" class="nt" style="font-size:13px">PG</text></g><g class="node"><circle cx="70" cy="220" r="28" class="nb a"/><text x="70" y="225" class="nt" style="font-size:13px">PG</text></g><g class="node"><circle cx="70" cy="300" r="28" class="nb a"/><text x="70" y="305" class="nt" style="font-size:13px">PG</text></g><g class="node"><rect x="280" y="70" width="120" height="60" rx="14" class="nb b dash"/><text x="340" y="105" class="nt" style="font-size:15px">Repetidor</text></g><g class="node"><rect x="280" y="230" width="120" height="60" rx="14" class="nb b dash"/><text x="340" y="265" class="nt" style="font-size:15px">Repetidor</text></g><g class="node"><rect x="530" y="70" width="120" height="60" rx="14" class="nb c"/><text x="590" y="105" class="nt" style="font-size:15px">Gateway</text></g><g class="node"><rect x="530" y="230" width="120" height="60" rx="14" class="nb c"/><text x="590" y="265" class="nt" style="font-size:15px">Gateway</text></g><g class="node"><rect x="780" y="150" width="120" height="60" rx="14" class="nb d"/><text x="840" y="185" class="nt" style="font-size:15px">Servidor</text></g><line x1="650" y1="100" x2="780" y2="170" class="ln net"/><line x1="650" y1="260" x2="780" y2="190" class="ln net"/><g class="node"><rect x="640" y="335" width="320" height="40" rx="12" class="nb e"/><text x="800" y="360" class="nt" style="font-size:14px">Panel de control: cuentas, equipos y cobros</text></g><line x1="840" y1="130" x2="840" y2="230" class="ln" style="opacity:0"/><line x1="870" y1="210" x2="870" y2="333" class="ln net dashln"/><line x1="780" y1="130" x2="720" y2="333" class="ln net dashln" style="opacity:.0"/></svg></div>
+    <div class="cards three">
+      <article class="card"><h3>Muchos PagoGotchi</h3><p>Cada equipo tiene su identidad y su clave. Puedes tener uno o cientos, ligarlos a una o varias cuentas y desactivar cualquiera sin afectar a los demás.</p></article>
+      <article class="card"><h3>Varios repetidores</h3><p>Agrega repetidores para cubrir más zonas. Se coordinan solos: si uno ya reenvió un mensaje, los demás no lo repiten, y escuchan el canal antes de transmitir para no estorbarse.</p></article>
+      <article class="card"><h3>Varios gateways</h3><p>Un gateway por zona o por sitio con internet. Si un mensaje llega por dos gateways, el sistema lo reconoce y no crea un cobro doble.</p></article>
+      <article class="card"><h3>Un servidor central</h3><p>Un solo servidor atiende a toda la red: guarda las claves, valida cada cobro y habla con el proveedor de pagos. Se puede respaldar para que nunca pierdas tu información.</p></article>
+      <article class="card"><h3>Control central</h3><p>Un panel de administración permite ver equipos, cuentas y cobros, activar o desactivar equipos y dar seguimiento a toda la red.</p></article>
+      <article class="card"><h3>Probado en simulación</h3><p>Hemos simulado redes con cientos de equipos repartidos por una ciudad para entender cómo se comportan los repetidores y los gateways antes de construirlos.</p></article>
+    </div>
+    <p class="note">En las pruebas actuales, un código de ejemplo de 3 partes tarda unos 5 segundos en llegar, con o sin repetidor. El alcance en la calle todavía se está midiendo.</p>
+  </div>
+</section>
+
 <section class="band light">
   <div class="wrap narrow">
     <h2>Estado del proyecto</h2>
     <p class="sub">Somos transparentes: PagoGotchi es un prototipo en desarrollo.</p>
     <ul class="status">
-      <li><b>Probado:</b> cobro QR de punta a punta con un pago real, también a través de un repetidor de radio.</li>
+      <li><b>Probado:</b> cobro con código QR de punta a punta con un pago real, también a través de un repetidor de radio.</li>
       <li><b>En pruebas:</b> el alcance de la señal en distintos entornos. Aún no lo hemos medido, por eso no prometemos distancias.</li>
-      <li><b>Próximamente:</b> cobro por teléfono y enlace de pago.</li>
+      <li><b>Ya disponible:</b> cobro por teléfono y enlace de pago, además del código QR.</li>
     </ul>
   </div>
 </section>
@@ -150,7 +271,7 @@
 <section class="final">
   <img src="img/pato1.png" alt="" width="120">
   <h2>Que el internet no frene tu próxima venta</h2>
-  <a class="btn" href="#top">Volver arriba</a>
+  <a class="btn" href="#inicio">Volver arriba</a>
 </section>
 </main>
 
@@ -158,6 +279,7 @@
   <p>PagoGotchi es un proyecto independiente. No está afiliado a Banxico ni a ningún banco. CoDi es una marca de su titular.</p>
 </footer>
 
+<script src="modelo3d.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
