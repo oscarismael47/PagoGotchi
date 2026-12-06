@@ -48,7 +48,7 @@ El cableado y el sketch de esta primera prueba estan en
 
 Poder navegar el simulador web, confirmar que cada comando cambia la vista de la TFT y que el sitio refleja el estado informado por la placa. El token API no se envía al navegador; la integración directa requiere configurarlo localmente en el firmware y es extraíble de la flash.
 
-**Nota de arquitectura:** El navegador se conecta directamente al puerto serial desde un loopback local. La ESP32 solicita el QR por HTTPS a través de Wi‑Fi. Consulta [web_site/README.md](./web_site/README.md) para ejecutar el simulador y ver el protocolo.
+**Nota de arquitectura:** El navegador se conecta directamente al puerto serial desde un loopback local. La ESP32 solicita el QR por HTTPS a través de Wi‑Fi. El simulador `web_site` se retiró después del repositorio; su código y el protocolo quedan en el historial de Git.
 
 ### Tercera prueba. Comunicación entre dos Heltec ESP32 LoRa 32 V4
 
@@ -261,11 +261,11 @@ Cada PagoGotchi recibe los pagos en su propia cuenta y recibe el aviso de pago a
 
 **Nota de arquitectura:**
 
-Los gateways pertenecen al responsable del proyecto. Con las dos placas Heltec actuales se pueden realizar las actividades 1 a 6; el repetidor y las pruebas con varios equipos necesitan más placas. El registro de una cuenta puede tardar hasta 5 días hábiles. El enlace de pago de Pey no permite indicar la cuenta que recibe. Antes de registrar cuentas de terceros hay que confirmar con Pey que sus condiciones lo permiten.
+Los gateways pertenecen al responsable del proyecto. Con las dos placas Heltec actuales se pueden realizar las actividades 1 a 6; el repetidor y las pruebas con varios equipos necesitan más placas. Con la tercera placa ya hay un repetidor escrito ([`pagogotchi_repetidor`](arduino_code/pagogotchi_repetidor/README.md), actividad 7): sus reglas de reenvío están probadas en la computadora y la subida y la bajada se verificaron en el aire con las tres placas juntas (6/12/2026); falta una prueba donde el repetidor sea necesario. El registro de una cuenta puede tardar hasta 5 días hábiles. El enlace de pago de Pey no permite indicar la cuenta que recibe. Antes de registrar cuentas de terceros hay que confirmar con Pey que sus condiciones lo permiten.
 
 **Continuación: sitio de administración y simulador de la red**
 
-Primer avance de esta prueba, en [`sitio_pagogotchi`](sitio_pagogotchi/README.md).
+Primer avance de esta prueba, en [`sitio_pagogotchi_admin`](sitio_pagogotchi_admin/README.md).
 Todo es simulado: no llama a Pey ni usa las placas.
 
 - Un servidor propio guarda cuentas, equipos y cobros.
@@ -294,7 +294,7 @@ antenas, un cobro por equipo cada 7 minutos, 8 canales):
 El límite principal son los gateways, que no escuchan mientras transmiten. Estas
 cifras dependen del modelo y falta compararlas con mediciones reales. Las fuentes
 sobre alcance están en el
-[README del sitio](sitio_pagogotchi/README.md#alcance-de-lora).
+[README del sitio](sitio_pagogotchi_admin/README.md#alcance-de-lora).
 
 **Por revisar:** el firmware usa un solo canal de 125 kHz y la norma mexicana
 IFT-008-2015 para 902–928 MHz pide salto de frecuencia o un ancho mínimo de

@@ -1,0 +1,6 @@
+Pato blanco: 17 animaciones
+
+poses/    Las 10 poses del pato (PNG con fondo transparente, 239x312).
+cuadros/  Cada animacion en 12 cuadros PNG de 172x150 (tamano de la pantalla TFT).
+hojas/    Cada animacion como una sola hoja de 2064x150 (12 cuadros en fila).
+gif/      Cada animacion como GIF animado (al doble de tamano, 160 ms por cuadro).

@@ -16,7 +16,7 @@ arduino_code/**/arduino_secrets.h
 arduino_code/**/server_secrets.h
 
 # Datos del sitio PagoGotchi (cuentas registradas)
-sitio_pagogotchi/datos/
+sitio_pagogotchi_admin/datos/
 
 # Datos del servidor PagoGotchi (claves de equipos)
 servidor_pagogotchi/datos/

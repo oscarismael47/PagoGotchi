@@ -84,6 +84,18 @@ class ProtocolTests(unittest.TestCase):
             with self.assertRaises(p.ProtocolError, msg=f"byte {index}"):
                 p.open_frame(VECTOR_KEY, bytes(altered))
 
+    def test_repeater_hop_keeps_the_frame_valid(self) -> None:
+        # Lo que hace el repetidor (arduino_code/pagogotchi_repetidor): restar un
+        # salto. Esta trama es la que produce su prueba reenvio con VECTOR.
+        hopped = bytes.fromhex(
+            "540302004433221101000000f221e8412f546e789f06eb7436")
+        self.assertEqual(hopped[:2] + bytes([3]) + hopped[3:], VECTOR)
+        kind, ref, _ = p.parse_message(p.open_frame(VECTOR_KEY, hopped))
+        self.assertEqual((kind, ref), (p.Msg.PING, 0x01020304))
+        # Los equipos y el servidor inician con 3 saltos, el maximo del repetidor.
+        down = p.seal(VECTOR_KEY, p.DOWN, 0x11223344, 1, p.message(p.Msg.PONG, 1))
+        self.assertEqual((VECTOR[2], down[2]), (3, 3))
+
     def test_wrong_key(self) -> None:
         with self.assertRaises(p.ProtocolError):
             p.open_frame(bytes(16), self.frame())

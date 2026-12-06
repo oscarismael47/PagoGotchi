@@ -14,7 +14,7 @@ PagoGotchi ◀── LoRa ──▶ Gateway ◀── HTTPS ──▶ Servidor �
 > real se probó **un cobro QR pagado, con su aviso**; el resto solo con Pey
 > simulado o falso. No hay nodos router.
 
-Es distinto de [`sitio_pagogotchi`](../sitio_pagogotchi/README.md), que simula la red
+Es distinto de [`sitio_pagogotchi_admin`](../sitio_pagogotchi_admin/README.md), que simula la red
 en un mapa y nunca llama a Pey.
 
 ## Probarlo

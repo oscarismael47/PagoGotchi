@@ -29,10 +29,8 @@ enum class Reaction : uint8_t {
   UNPAID  // un cobro vencio o se cancelo
 };
 
-constexpr uint8_t PET_MAX_LEVEL = 10;  // una forma distinta por nivel
-// La imagen oficial de Gotchi: la que se ve al encender.
-constexpr uint8_t PET_OFFICIAL_LEVEL = 3;
-// En la mascota anterior, desde que empieza una evolucion hasta que aparece
+constexpr uint8_t PET_MAX_LEVEL = 10;  // niveles de Gotchi; el pato es el mismo
+// En la mascota anterior (pollito), desde que sube de nivel hasta que aparece
 // la forma nueva.
 constexpr uint32_t PET_REVEAL_MS = 3900;
 constexpr uint32_t PET_EVOLVE_MS = 5800;  // duracion completa
@@ -45,12 +43,9 @@ bool petSleeping();
 void petSetHungry(bool hungry);
 // Forma segun el nivel (1 a PET_MAX_LEVEL) y color del aura de la ultima.
 void petSetLevel(uint8_t level, uint8_t aura);
-// Come, brilla y pasa de la forma de `fromLevel` a la actual. Devuelve en
-// cuantos ms aparece la forma nueva.
-uint32_t petEvolve(uint8_t fromLevel);
-// Cuadro de la animacion de arranque, con la forma oficial y directo a la
-// pantalla. Devuelve false si falta.
-bool petDrawIntro(uint16_t frame, int16_t x, int16_t y);
+// Come y sube de nivel (de `fromLevel` al actual). Devuelve en
+// cuantos ms aparece el pato coronado.
+uint32_t petLevelUp(uint8_t fromLevel);
 // Dibuja un cuadro sobre el color indicado. Puede copiarlo a un lienzo y/o
 // directamente a la pantalla.
 void petRender(uint32_t now, int16_t x, int16_t y, uint16_t background,

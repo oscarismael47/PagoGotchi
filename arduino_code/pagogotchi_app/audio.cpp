@@ -1,20 +1,20 @@
-// La voz de Gotchi se genera por codigo en una tarea propia: ondas suaves con
-// campanitas, pios que se deslizan y trinos. No usa archivos ni la microSD, que
-// comparte bus con la pantalla.
+// La voz de Gotchi, un pato, sale de una tarea propia: cuacs grabados (ver
+// quack_samples.h) que se tocan mas rapido o mas lento para cambiar su tono, y
+// campanitas de moneda generadas por codigo. Todo vive en la memoria del
+// programa: no usa la microSD, que comparte bus con la pantalla.
 #include "audio.h"
 
 #include <ESP_I2S.h>
 #include <math.h>
 
 #include "config.h"
+#include "quack_samples.h"
 
 namespace {
 
 constexpr uint32_t SAMPLE_RATE = 22050;
 constexpr size_t BLOCK_FRAMES = 128;
 constexpr uint16_t TABLE_SIZE = 512;  // potencia de 2
-constexpr float TRILL_HZ = 18.0f;
-constexpr float TRILL_DEPTH = 0.05f;  // fraccion de la frecuencia
 // Pico de cada nivel de volumen (maximo posible: 32767).
 constexpr int16_t VOLUMES[AUDIO_MAX_LEVEL + 1] = {0,    1800,  4000,
                                                   8000, 14000, 24000};
@@ -22,26 +22,40 @@ constexpr int16_t VOLUMES[AUDIO_MAX_LEVEL + 1] = {0,    1800,  4000,
 enum class Tone : uint8_t {
   REST,
   BELL,  // campanita: golpe rapido que se desvanece
-  PEEP,  // pio de la mascota: entra y sale suave
-  TRILL  // pio con vibrato
+  SAMPLE  // cuac grabado; from y to son la velocidad (100 = la original)
 };
+
+enum class Voice : uint8_t { QUACK, ERROR, WHINE };
 
 struct Note {
-  uint16_t from;  // Hz al empezar
-  uint16_t to;    // Hz al terminar: si cambia, el tono se desliza
+  uint16_t from;  // Hz al empezar (o velocidad en %); si cambia, se desliza
+  uint16_t to;    // Hz (o velocidad en %) al terminar
   uint16_t ms;
   Tone tone;
+  Voice voice;
 };
 
-constexpr Note rest(uint16_t ms) { return {0, 0, ms, Tone::REST}; }
+constexpr Note rest(uint16_t ms) {
+  return {0, 0, ms, Tone::REST, Voice::QUACK};
+}
 constexpr Note bell(uint16_t hz, uint16_t ms) {
-  return {hz, hz, ms, Tone::BELL};
+  return {hz, hz, ms, Tone::BELL, Voice::QUACK};
 }
-constexpr Note peep(uint16_t from, uint16_t to, uint16_t ms) {
-  return {from, to, ms, Tone::PEEP};
+constexpr uint32_t LENGTHS[] = {SAMPLE_QUACK_LEN, SAMPLE_ERROR_LEN,
+                                SAMPLE_WHINE_LEN};
+// Un cuac grabado entero, de la velocidad `from` % a la `to` %: a mas
+// velocidad, mas agudo y mas corto.
+constexpr Note voice(Voice which, uint16_t from, uint16_t to) {
+  return {from, to,
+          static_cast<uint16_t>(LENGTHS[static_cast<uint8_t>(which)] * 200000ULL /
+                                (SAMPLE_RATE * (from + to))),
+          Tone::SAMPLE, which};
 }
-constexpr Note trill(uint16_t from, uint16_t to, uint16_t ms) {
-  return {from, to, ms, Tone::TRILL};
+constexpr Note quack(uint16_t from, uint16_t to) {
+  return voice(Voice::QUACK, from, to);
+}
+constexpr Note whine(uint16_t from, uint16_t to) {
+  return voice(Voice::WHINE, from, to);
 }
 
 struct Sound {
@@ -52,53 +66,44 @@ struct Sound {
   uint8_t count;
 };
 
-// "plop"
-const Note KEY_NOTES[] = {peep(750, 1250, 40)};
-// campanitas y "pi-pio!"
-const Note HELLO_NOTES[] = {bell(1047, 90),  bell(1319, 90),
-                            bell(1568, 130), rest(60),
-                            peep(1000, 1500, 70), rest(40),
-                            peep(1300, 2300, 170)};
-const Note WAKE_NOTES[] = {peep(800, 1300, 90), rest(50),
-                           peep(1200, 2100, 150)};
+// cuac chiquito
+const Note KEY_NOTES[] = {quack(190, 170)};
+// "cuac, cuac!" (la pantalla de inicio salta al ritmo de estos dos)
+const Note HELLO_NOTES[] = {quack(100, 100), rest(90), quack(108, 108)};
+const Note WAKE_NOTES[] = {quack(115, 125), rest(60), quack(130, 145)};
 // bostezo
-const Note SLEEP_NOTES[] = {peep(800, 1200, 200), peep(1200, 560, 480)};
+const Note SLEEP_NOTES[] = {quack(90, 100), whine(78, 52)};
 // quejidos
-const Note HUNGRY_NOTES[] = {trill(1200, 900, 240), rest(80),
-                             trill(1100, 720, 360)};
-const Note LOVE_NOTES[] = {peep(1100, 1700, 90), rest(30),
-                           trill(1500, 1950, 420), bell(2349, 200)};
-// "mm?"
-const Note ASK_NOTES[] = {peep(950, 900, 90), rest(40),
-                          peep(950, 1650, 160)};
-const Note SAVED_NOTES[] = {bell(1319, 80), bell(1976, 240)};
+const Note HUNGRY_NOTES[] = {whine(105, 90), rest(120), whine(95, 80)};
+const Note LOVE_NOTES[] = {quack(115, 125), rest(50), quack(125, 140),
+                           rest(40), bell(2349, 220)};
+// "cuac?"
+const Note ASK_NOTES[] = {quack(100, 100), rest(60), quack(95, 150)};
+const Note SAVED_NOTES[] = {bell(1319, 80), bell(1976, 200), rest(30),
+                            quack(160, 150)};
 const Note QR_READY_NOTES[] = {bell(1047, 90), bell(1319, 90),
-                               bell(1568, 90), bell(2093, 300)};
+                               bell(1568, 90), bell(2093, 220), rest(30),
+                               quack(120, 110)};
 // algo que sale volando
-const Note SENT_NOTES[] = {peep(700, 2000, 200), rest(50), bell(1976, 200)};
-const Note NOT_YET_NOTES[] = {peep(950, 860, 100), rest(60),
-                              peep(950, 860, 100)};
-// moneda y grito de alegria
-const Note PAID_NOTES[] = {bell(1976, 80), bell(2637, 380), rest(40),
-                           peep(1200, 1900, 80), rest(30),
-                           peep(1500, 2500, 160)};
+const Note SENT_NOTES[] = {quack(85, 170), rest(40), bell(1976, 200)};
+const Note NOT_YET_NOTES[] = {quack(88, 88), rest(80), quack(88, 88)};
+// moneda y festejo
+const Note PAID_NOTES[] = {bell(1976, 80), bell(2637, 340), rest(40),
+                           quack(112, 112), rest(50), quack(125, 140)};
 const Note LEVEL_UP_NOTES[] = {
     bell(1976, 70), bell(2637, 180), rest(60),       bell(1047, 80),
     bell(1319, 80), bell(1568, 80),  bell(2093, 80), bell(1568, 80),
-    bell(2093, 220), trill(1700, 2400, 360)};
+    bell(2093, 200), rest(50), quack(110, 110), rest(50), quack(125, 150)};
 const Note GOAL_NOTES[] = {
     bell(1976, 70),  bell(2637, 180), rest(60),        bell(1568, 120),
-    bell(1568, 120), bell(1568, 120), bell(2093, 320), rest(40),
-    peep(1300, 2100, 90), peep(1500, 2500, 90), trill(1900, 2300, 300)};
-const Note PENDING_NOTES[] = {bell(1175, 130), bell(988, 260)};
-const Note CANCELED_NOTES[] = {peep(1300, 900, 150), rest(40),
-                               peep(1000, 650, 220)};
-const Note EXPIRED_NOTES[] = {peep(1150, 920, 180), rest(60),
-                              peep(980, 780, 180),  rest(60),
-                              trill(850, 580, 400)};
-// "uh-oh"
-const Note ERROR_NOTES[] = {peep(950, 920, 140), rest(70),
-                            peep(720, 620, 280)};
+    bell(1568, 120), bell(1568, 120), bell(2093, 300), rest(50),
+    quack(110, 110), rest(40), quack(120, 120), rest(40), quack(130, 160)};
+const Note PENDING_NOTES[] = {bell(1175, 130), bell(988, 220), rest(30),
+                              quack(90, 85)};
+const Note CANCELED_NOTES[] = {whine(110, 95), rest(60), quack(78, 70)};
+const Note EXPIRED_NOTES[] = {whine(100, 88), rest(90), whine(85, 65)};
+// "uh-oh": el aviso de error grabado, con sus dos cuacs
+const Note ERROR_NOTES[] = {voice(Voice::ERROR, 100, 100)};
 
 #define SOUND(name, priority, gain, notes) \
   {name, priority, gain, notes, sizeof(notes) / sizeof(notes[0])}
@@ -146,13 +151,28 @@ float wave(float phase, Tone tone) {
   return 0.82f * base + 0.18f * second;
 }
 
+const int16_t* const SAMPLES[] = {SAMPLE_QUACK, SAMPLE_ERROR, SAMPLE_WHINE};
+
+// Cuac grabado en la posicion `at` (en muestras, con decimales).
+float sampleAt(Voice which, float at) {
+  const uint8_t index = static_cast<uint8_t>(which);
+  const uint32_t whole = static_cast<uint32_t>(at);
+  if (whole + 1 >= LENGTHS[index]) return 0;
+  const float a = static_cast<int16_t>(pgm_read_word(&SAMPLES[index][whole]));
+  const float b =
+      static_cast<int16_t>(pgm_read_word(&SAMPLES[index][whole + 1]));
+  return (a + (b - a) * (at - whole)) / 32768.0f;
+}
+
 // Forma del volumen de una nota: empieza y termina en cero para no chasquear.
 float envelope(Tone tone, uint32_t n, uint32_t total) {
   const uint32_t left = total - 1 - n;
   const bool isBell = tone == Tone::BELL;
-  const uint32_t attack = SAMPLE_RATE * (isBell ? 3 : 10) / 1000;
+  const uint32_t attack = SAMPLE_RATE * 3 / 1000;
   const uint32_t release =
-      isBell ? SAMPLE_RATE * 10 / 1000 : max<uint32_t>(total * 35 / 100, 1);
+      isBell ? SAMPLE_RATE * 10 / 1000
+             : tone == Tone::SAMPLE ? SAMPLE_RATE * 4 / 1000
+                                    : max<uint32_t>(total * 35 / 100, 1);
   float level = isBell ? expf(-3.0f * n / total) : 1.0f;
   if (n < attack) level *= static_cast<float>(n) / attack;
   if (left < release) {
@@ -167,6 +187,7 @@ bool playNote(const Note& note, uint8_t gain) {
   static int16_t block[BLOCK_FRAMES * 2];
   const uint32_t total = SAMPLE_RATE * note.ms / 1000;
   float phase = 0;
+  float position = 0;  // en muestras del cuac grabado
   for (uint32_t done = 0; done < total;) {
     // Si llega otro sonido, este bloque se apaga poco a poco y termina.
     const bool interrupted = uxQueueMessagesWaiting(queue) > 0;
@@ -176,13 +197,14 @@ bool playNote(const Note& note, uint8_t gain) {
       float value = 0;
       if (note.tone != Tone::REST) {
         const float progress = static_cast<float>(done) / total;
-        float hz = note.from + (note.to - note.from) * progress;
-        if (note.tone == Tone::TRILL) {
-          const float cycles = TRILL_HZ * done / SAMPLE_RATE;
-          const uint16_t at = static_cast<uint16_t>(cycles * TABLE_SIZE);
-          hz *= 1.0f + TRILL_DEPTH * sine[at & (TABLE_SIZE - 1)];
+        const float hz = note.from + (note.to - note.from) * progress;
+        if (note.tone == Tone::SAMPLE) {
+          value = sampleAt(note.voice, position) *
+                  envelope(note.tone, done, total);
+          position += hz / 100.0f;  // la velocidad cambia el tono
+        } else {
+          value = wave(phase, note.tone) * envelope(note.tone, done, total);
         }
-        value = wave(phase, note.tone) * envelope(note.tone, done, total);
         phase += hz / SAMPLE_RATE;
         if (phase >= 1.0f) phase -= 1.0f;
       }

@@ -173,14 +173,14 @@ Activity activityFor(Screen screen) {
   }
 }
 
-// Gotchi come, evoluciona y, al aparecer la forma nueva, lo anuncia.
+// Gotchi come, sube de nivel y, al aparecer el pato coronado, lo anuncia.
 void startEvolution(uint8_t from, uint8_t to) {
-  revealAt = millis() + petEvolve(from);
+  revealAt = millis() + petLevelUp(from);
   revealLevel = to;
 }
 
-// Con `paid`, subir de nivel se muestra como una evolucion. Al encender o al
-// cambiar de tarjeta o de modo, la forma cambia sin animacion.
+// Con `paid`, subir de nivel se anima. Al encender o al
+// cambiar de tarjeta o de modo, el nivel cambia sin animacion.
 void refreshSummary(bool paid = false) {
   const uint8_t previous = petLevel(state.summary.paidCount);
   state.summary = recordSummary();
@@ -193,13 +193,40 @@ void refreshSummary(bool paid = false) {
 // Gotchi se dibuja en todas las pantallas.
 bool petVisible(Screen) { return true; }
 
-// Brillo de la pantalla por PWM (nivel 1 a BRIGHTNESS_LEVELS).
-void backlightSet(uint8_t level) {
+uint8_t backlightNow = 0;  // ciclo de trabajo actual
+
+// Ciclo de trabajo del PWM de la luz (0 = apagada, 255 = maxima).
+void backlightDuty(uint8_t duty) {
   static bool attached = false;
   if (!attached) attached = ledcAttach(BACKLIGHT_PIN, 5000, 8);
+  backlightNow = duty;
+  ledcWrite(BACKLIGHT_PIN, BACKLIGHT_ACTIVE_HIGH ? duty : 255 - duty);
+}
+
+// Apaga la luz poco a poco: el cambio de pantalla se dibuja a oscuras.
+void backlightFadeOut(uint16_t fadeMs) {
+  const uint8_t steps = fadeMs / 16;
+  const uint32_t from = backlightNow;
+  for (uint8_t i = steps; i > 0; --i) {
+    backlightDuty(from * i * i / (steps * steps));
+    delay(16);
+  }
+  backlightDuty(0);
+}
+
+// Brillo de la pantalla por PWM (nivel 1 a BRIGHTNESS_LEVELS). Con `fadeMs` la
+// luz sube poco a poco desde apagada.
+void backlightSet(uint8_t level, uint16_t fadeMs = 0) {
   const uint8_t duties[BRIGHTNESS_LEVELS] = {25, 65, 115, 180, 255};
   const uint8_t duty = duties[constrain(level, 1, BRIGHTNESS_LEVELS) - 1];
-  ledcWrite(BACKLIGHT_PIN, BACKLIGHT_ACTIVE_HIGH ? duty : 255 - duty);
+  const uint8_t steps = fadeMs / 16;
+  for (uint8_t i = 1; i <= steps; ++i) {
+    // El ojo ve el brillo de forma no lineal: la rampa es cuadratica.
+    const uint32_t part = static_cast<uint32_t>(i) * i * duty / (steps * steps);
+    backlightDuty(part);
+    delay(16);
+  }
+  backlightDuty(duty);
 }
 
 void redraw() {
@@ -1084,7 +1111,7 @@ void updatePet(uint32_t now) {
   if (revealAt && static_cast<int32_t>(now - revealAt) >= 0) {
     revealAt = 0;
     audioPlay(Sfx::LEVEL_UP);
-    say("Evolucione! Nivel " + String(revealLevel), 6000);
+    say("Subi de nivel! Nivel " + String(revealLevel), 6000);
   }
   if (previewUntil && static_cast<int32_t>(now - previewUntil) >= 0) {
     refreshSummary();  // vuelve la forma real
@@ -1313,7 +1340,7 @@ void updateSelfTest() {
   testStep();
 }
 
-// Muestra la evolucion al siguiente nivel sin tocar la microSD; unos segundos
+// Muestra la subida al siguiente nivel sin tocar la microSD; unos segundos
 // despues de la ultima vuelve la forma real.
 void previewEvolution() {
   static uint8_t from = 1;
@@ -1323,17 +1350,17 @@ void previewEvolution() {
   startEvolution(from, from + 1);
   previewUntil = revealAt + 6000;
   audioPlay(Sfx::PAID);
-  Serial.printf("EVOLUCION de prueba: nivel %u a %u\n", from, from + 1);
+  Serial.printf("SUBIDA de nivel de prueba: nivel %u a %u\n", from, from + 1);
   from = from + 1 < PET_MAX_LEVEL ? from + 1 : 1;
 }
 
 // Las teclas tambien se pueden escribir en el Monitor Serie.
 // H = mantener *, S = captura, V = vistas de ejemplo, ? = estado,
 // T = probar el protocolo LoRa sin llamar a Pey, A = siguiente sonido,
-// E = siguiente evolucion de prueba, P = animacion de cobro sin cobrar,
+// E = siguiente subida de nivel de prueba, P = animacion de cobro sin cobrar,
 // F = recibir un archivo de la mascota, C = calibrar el tactil,
 // D = registro de arranques y voltaje de la bateria,
-// X<x>,<y> = simular un toque.
+// X<x>,<y> = simular un toque, W<ms>,<salto> = captura del arranque.
 void processSerialInput() {
   if (!Serial.available()) return;
   const char c = Serial.read();
@@ -1390,6 +1417,16 @@ void processSerialInput() {
     const bool found = uiTouchKey(x, y, key);
     Serial.printf("TOQUE %d,%d -> %c\n", x, y, found ? key : '-');
     if (found) onKey({key, false});
+  } else if (c == 'W' && state.screen == Screen::HOME) {
+    // W<ms>,<salto>: como se ve el arranque a los <ms> ms, sin tocar la
+    // pantalla (<salto> = cada cuantos cuadros se dibujan; 0 = todos). Al final
+    // se restaura la pantalla actual.
+    Serial.setTimeout(100);
+    const long ms = Serial.parseInt();  // constrain() lo leeria varias veces
+    const long stride = Serial.parseInt();  // cada cuantos cuadros (0 = 1)
+    splashPreview(tft, constrain(ms, 0, 4000), constrain(stride, 0, 30));
+    sendCanvas();
+    redraw();
   } else if (c == 'D') {
     diagPrint();
   } else if (c == 'S') {
@@ -1439,12 +1476,16 @@ void setup() {
   pinMode(SD_CS_PIN, OUTPUT);
   digitalWrite(SD_CS_PIN, HIGH);
   keypadBegin();
-  backlightSet(DEFAULT_BRIGHTNESS);
+  // La luz sigue apagada hasta que la pantalla tenga algo bonito que mostrar:
+  // la memoria de la TFT recien iniciada trae basura o blanco.
+  backlightDuty(0);
 
   tft.init();
   tft.setRotation(SCREEN_ROTATION);
+  tft.fillScreen(C_SPLASH);
   if (HAS_TOUCH) touchBegin(tft);  // despues de girar la pantalla
   if (!uiBegin(tft) || !petBegin(tft)) {
+    backlightSet(DEFAULT_BRIGHTNESS);
     tft.fillScreen(C_BG);
     tft.setTextColor(C_CORAL, C_BG);
     tft.drawString("Sin memoria para la pantalla", 20, 150, 4);
@@ -1455,30 +1496,32 @@ void setup() {
   diagStage(BootStage::SCREEN);
 
   settingsLoad(state.settings);
-  backlightSet(state.settings.brightness);
   audioSetVolume(state.settings.volume);
   if (!audioBegin()) Serial.println("AVISO: audio no disponible.");
   diagStage(BootStage::AUDIO);
   splashBegin(tft);
+  backlightSet(state.settings.brightness, 320);  // aparece con el pato de pie
   if (!storageBegin(tft.getSPIinstance(), state.settings.demo)) {
     Serial.println("AVISO: microSD no disponible.");
   }
   diagStage(BootStage::STORAGE);
-  // El nivel se fija antes de la bienvenida, que reproduce la forma oficial.
   const uint32_t paid = recordSummary().paidCount;
   petSetLevel(petLevel(paid), petAura(paid));
-  audioPlay(Sfx::HELLO);
-  splashRun(tft, startRadio);
+  splashRun(tft, startRadio);  // incluye el "cuac, cuac" del saludo
   // La primera vez pide tocar las esquinas; si no hay toques se rinde y no
   // vuelve a preguntar (Ajustes 8 o la tecla C del puerto serie lo repiten).
   if (HAS_TOUCH && !touchCalibrated()) touchCalibrate(true);
 
+  // Del arranque al inicio con un fundido a negro: asi no se ve como se pinta
+  // la pantalla nueva (tarda casi 0.2 s en llegar por el bus).
+  backlightFadeOut(160);
   refreshSummary();
   petSetHungry(isHungry());
   shownSd = storageReady();
   shownLink = netState();
   lastKeyAt = lastSatietyTick = millis();
   go(Screen::HOME);
+  backlightSet(state.settings.brightness, 240);
   petReact(Reaction::WAKE);
   diagStage(BootStage::READY);
   Serial.println("PagoGotchi listo.");

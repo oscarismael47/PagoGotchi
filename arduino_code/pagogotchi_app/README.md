@@ -144,33 +144,34 @@ refleja a los 10 s, aproximadamente) y usa archivos separados. La etiqueta `DEMO
 |---|---|
 | Energia | Sube 35 puntos con cada cobro pagado y baja 1 cada 20 s. Con menos de 25 tiene hambre. Se reinicia en 60 al encender |
 | Nivel | Cuenta los cobros pagados, sin importar el monto. Cada nivel pide uno mas que el anterior, hasta el nivel 10 |
-| Evolucion | Cambia de forma en cada nivel; ver la tabla siguiente |
+| Nivel | Gotchi sigue siendo el mismo pato; al subir de nivel se anuncia con su numero |
 | Sueno | Tras 60 s sin teclas, salvo con un cobro en curso |
 
-### Niveles y formas
+### Niveles
 
-Gotchi es un pollito de la moneda.
+Gotchi es un pato blanco, el mismo en todos los niveles: no cambia de forma,
+solo sube de nivel.
 
-| Nivel | Cobros pagados | Forma |
-|---|---|---|
-| 1 | 0 | Huevo dorado con patas |
-| 2 | 1 | Asoma del cascaron |
-| 3 | 3 | Pollito |
-| 4 | 6 | Gorro y alas de billete |
-| 5 | 10 | Pollo joven con cola de billetes |
-| 6 | 15 | Cresta de monedas |
-| 7 | 21 | Corredor de patas largas |
-| 8 | 28 | Mercader con morral |
-| 9 | 36 | Abanico de billetes |
-| 10 | 45 | Gallo de oro sobre pilas de monedas |
+| Nivel | Cobros pagados |
+|---|---|
+| 1 | 0 |
+| 2 | 1 |
+| 3 | 3 |
+| 4 | 6 |
+| 5 | 10 |
+| 6 | 15 |
+| 7 | 21 |
+| 8 | 28 |
+| 9 | 36 |
+| 10 | 45 |
 
 El nivel se calcula con los cobros pagados de la microSD, incluidos los marcados
 a mano; el modo demo lleva el suyo.
 
 | Momento | Animacion |
 |---|---|
-| Al encender | Cae, se come una moneda, mira caer el nombre y saluda, siempre con la forma oficial (la del nivel 3) sea cual sea el nivel; abajo, una barra marca los pasos (unos 4 s) |
-| En reposo | Se balancea |
+| Al encender | La pantalla se enciende poco a poco; el pato se agacha, brinca dos veces diciendo "Cuac" y "CUAC" (con el sonido); apenas aterriza (a 1 s) empieza a caer el nombre, letra por letra, mientras parpadea y da un ultimo brinco feliz con destellos. Una barra marca los pasos (unos 3.5 s). Es igual en todos los niveles y se dibuja desde el firmware, no desde la microSD, asi que se ve aunque la tarjeta tarde en montarse |
+| En reposo | Se balancea y parpadea |
 | Con hambre, en el inicio | Piensa en monedas y le ruge la panza |
 | Escribir un monto | Con una calculadora |
 | Pantallas de telefono | Con un telefono que suena |
@@ -182,15 +183,15 @@ a mano; el modo demo lleva el suyo.
 | Cobro vencido o cancelado | La moneda se le escapa rodando |
 | Un error | Se marea |
 | Cobro pagado | Se come la moneda con varios gags y celebra (unos 6 s) |
-| Subir de nivel | Primero el cobro; despues se ilumina, alterna las siluetas y aparece transformado (unos 13 s en total) |
+| Subir de nivel | Primero el cobro; despues se ilumina, aparece con corona y rayos y el aviso "NIVEL n" (unos 4 s en total) |
 | `0` en el inicio | Brinca entre corazones |
 | Sin teclas por 60 s | Duerme |
 
-Al encender o cambiar de tarjeta o de modo, la forma cambia sin animacion.
+Al encender o cambiar de tarjeta o de modo, el nivel cambia sin animacion.
 
 ## Animaciones en la microSD
 
-Estan en `/pagogotchi/mascota/` (150 archivos, unos 24 MB). Se generan y se
+Estan en `/pagogotchi/mascota/` (23 archivos, menos de 1 MB: 14 animaciones y una subida por nivel, `nivel_02` a `nivel_10`; la de encendido no esta aqui, va dentro del firmware). Se generan y se
 copian por USB, con el equipo en el inicio y el Monitor Serie cerrado:
 
 ```powershell
@@ -223,7 +224,7 @@ El modo demo calcula su propia meta con sus datos.
 
 ## Sonidos
 
-La voz de Gotchi se genera por codigo, sin archivos: campanitas, pios que se deslizan y trinos. En Ajustes, la opcion `7`
+La voz de Gotchi se genera por codigo, sin archivos: cuacs grabados (de `Pato blanco animaciones/cuack*.mp3`, convertidos con `scripts/mascota/exportar_sonidos.py`) que se tocan a distinta velocidad, y campanitas de moneda. En Ajustes, la opcion `7`
 sube el volumen de 1 a 5, pasa a silencio y vuelve a empezar; inicia en 1.
 
 | Momento | Sonido (nombre en `A`) |
@@ -275,8 +276,9 @@ A 115200 baudios:
 | `S` | Captura de la pantalla actual |
 | `A` | Toca el siguiente sonido, sin ejecutar acciones |
 | `D` | Registro de los ultimos 12 arranques: motivo, etapa alcanzada, duracion y voltaje de la bateria (inicial y minimo) |
-| `E` | Desde el inicio, muestra la evolucion al siguiente nivel sin escribir en la microSD; despues vuelve la forma real |
+| `E` | Desde el inicio, muestra la subida al siguiente nivel sin escribir en la microSD; despues vuelve el nivel real |
 | `P` | Desde el inicio, muestra la animacion de cobro sin cobrar ni escribir |
+| `W<ms>,<salto>` | Desde el inicio, dibuja en memoria la animacion de encendido a los `ms` indicados (0 a 4000) y la envia como captura, sin tocar la pantalla. `salto` es cada cuantos cuadros se dibujan (0 = todos); sirve para comparar con `exportar_inicio.py` |
 | `F` | Recibe un archivo de la mascota (lo usa `enviar.py`) |
 | `?` | Estado, cuadros por segundo y audio |
 | `0`-`9`, `*`, `#`, `H` | Teclas internas (`H` es Inicio) |
@@ -293,7 +295,8 @@ las pruebas.
 | `ui.cpp` | Dibujo de las pantallas en un lienzo en PSRAM |
 | `pet.cpp` | Reacciones de Gotchi y la mascota dibujada de respaldo |
 | `clips.cpp` | Animaciones de Gotchi leidas de la microSD |
-| `splash.cpp` | Pantalla de arranque; el nombre sale de `scripts/mascota/titulo.py` |
+| `splash.cpp` | Animacion de encendido: coloca los sprites a 30 cuadros por segundo segun el reloj, dibuja solo lo que cambia, y escribe en el registro `INICIO:` cuantos cuadros dibujo; el nombre sale de `scripts/mascota/titulo.py` |
+| `splash_art.h` | Sprites y guion del pato al encender (generado por `scripts/mascota/exportar_inicio.py`; no se edita a mano) |
 | `transfer.cpp` | Recepcion de esas animaciones por USB |
 | `blit.cpp` | Envio rapido a la TFT |
 | `charges.cpp` | Cobros, consultas, conciliacion y modo demo |
