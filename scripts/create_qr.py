@@ -47,7 +47,7 @@ def amount_to_cents(value: str) -> int:
 def generate_qr(
     amount_cents: int,
     *,
-    concept: str = "Cobro TamaKoDi",
+    concept: str = "Cobro PagoGotchi",
     num_ref: str | None = None,
 ) -> QrCodeResult:
     if type(amount_cents) is not int or not 1 <= amount_cents <= 99_999_999:
@@ -108,7 +108,7 @@ def save_qr_image(result: QrCodeResult, output_path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Genera un QR CoDi mediante la API de Pey.")
     parser.add_argument("amount", help="Monto en pesos, por ejemplo 12.34")
-    parser.add_argument("--concept", default="Cobro TamaKoDi")
+    parser.add_argument("--concept", default="Cobro PagoGotchi")
     parser.add_argument("--num-ref", help="Referencia numérica opcional")
     parser.add_argument("--output", type=Path, default=Path("codi-qr.png"))
     args = parser.parse_args()

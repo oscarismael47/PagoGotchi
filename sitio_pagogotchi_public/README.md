@@ -1,0 +1,21 @@
+# Sitio público de PagoGotchi
+
+Página de presentación para el público general. Es estática (HTML, CSS y un poco de JS), sin dependencias ni peticiones externas, y todas las rutas son relativas.
+
+- Ver en local: `py -m http.server 8200 --bind 127.0.0.1 --directory sitio_pagogotchi_public` y abrir http://127.0.0.1:8200
+- Publicar: subir la carpeta tal cual a cualquier hosting estático (GitHub Pages, Netlify, etc.).
+- Imágenes: copiadas de `scripts/mascota/Pato blanco animaciones/` (poses y GIF).
+
+Reglas de contenido: no mencionar precios, no nombrar al proveedor de pagos, no prometer alcances de radio (aún no medidos) y presentar cobro QR, por teléfono y enlace de pago como funciones disponibles.
+
+## Modelo 3D
+
+La sección "Míralo por todos lados" es un modelo hecho con objetos 3D reales (caja, pantalla, placa perforada, Heltec, microSD, amplificador, TP4056, bocina, batería, bornera, cables y cable plano), colocados como en las fotos del equipo abierto de `hardware/PagoGotchi/`. Las fotos de los componentes solo se usan como textura. Está hecho con three.js y se empaqueta en un solo archivo clásico, así que la página también abre desde disco.
+
+- Código fuente: `src/modelo3d.js` (medidas en milímetros). El archivo que carga la página es `modelo3d.js`, generado.
+- Reconstruirlo (en una carpeta temporal, para no guardar `node_modules` aquí):
+  `npm i three esbuild --no-save` y luego
+  `NODE_PATH=<carpeta>/node_modules npx esbuild src/modelo3d.js --bundle --minify --format=iife --outfile=modelo3d.js`
+- Sin WebGL la sección muestra una foto del equipo.
+
+El video `media/prueba1.mp4` es la prueba del equipo girada a horizontal y comprimida; el original queda en `hardware/PagoGotchi/`.
