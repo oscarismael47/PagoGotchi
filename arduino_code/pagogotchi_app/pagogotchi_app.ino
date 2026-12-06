@@ -1442,7 +1442,7 @@ void setup() {
   backlightSet(DEFAULT_BRIGHTNESS);
 
   tft.init();
-  tft.setRotation(1);
+  tft.setRotation(SCREEN_ROTATION);
   if (HAS_TOUCH) touchBegin(tft);  // despues de girar la pantalla
   if (!uiBegin(tft) || !petBegin(tft)) {
     tft.fillScreen(C_BG);

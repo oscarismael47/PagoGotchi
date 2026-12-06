@@ -367,3 +367,5 @@ El cableado y las instrucciones están en
 Todo el flujo de cobro se maneja con el dedo. El GPS queda documentado en el diagrama para conectarlo después.
 
 **Resultado obtenido (01/12/2026):** el código compila (51 % del programa, 13 % de memoria dinámica) y el diagrama quedó actualizado. Todavía no se probó en la placa: falta recablear la pantalla a los pines nuevos, y después la calibración, la precisión de los toques, el teclado en pantalla y la convivencia con la microSD. El GPS no tiene firmware.
+
+**Avance (05/12/2026):** la pantalla se giró 180 grados. También se probó firmware para el módulo GPS: llegaban frases NMEA válidas a 9600 baudios, pero con 0 a 3 satélites a la vista, sin obtener posición y con el aviso `ANTENNA OPEN`; no se confirmó una prueba a cielo abierto. La funcionalidad GPS se retiró. Falta comprobar el táctil con la pantalla girada.

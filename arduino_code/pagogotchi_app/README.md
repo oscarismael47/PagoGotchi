@@ -64,6 +64,9 @@ interruptor hacia el TP4056 no hay bateria que medir. `?` por serie informa
 
 ## Tactil
 
+La pantalla va girada (`SCREEN_ROTATION` 3). Una calibracion tactil hecha con la
+orientacion anterior se invierte sola.
+
 Se toca todo: una tarjeta del inicio abre ese menu (Ajustes es el engrane arriba
 a la derecha), una fila del historial o de ajustes la abre y tocar a Gotchi lo
 acaricia. Bajo el avatar aparecen los botones de cada pantalla (Inicio, Volver,

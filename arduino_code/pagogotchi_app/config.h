@@ -86,6 +86,9 @@ constexpr bool SERIAL_TEST_KEYS = true;
 constexpr uint32_t SLEEP_AFTER_MS = 60000;
 constexpr uint32_t PET_FRAME_MS = 66;
 
+// Orientacion de la TFT: 1 y 3 son horizontales, giradas 180 grados entre si.
+constexpr uint8_t SCREEN_ROTATION = 3;
+
 // Pantalla 480 x 320: encabezado, contenido a la izquierda, mascota a la
 // derecha; bajo la mascota van los botones de cada pantalla.
 constexpr int16_t SCREEN_W = 480;

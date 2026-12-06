@@ -39,6 +39,7 @@ void save(const uint16_t (&data)[5], bool skipped) {
     preferences.putBool("tskip", true);
   } else {
     preferences.putBytes("tcal", data, sizeof(data));
+    preferences.putUChar("trot", display->getRotation());
     preferences.remove("tskip");
   }
   preferences.end();
@@ -148,7 +149,11 @@ bool touchBegin(TFT_eSPI& tft) {
   const bool found =
       preferences.getBytes("tcal", data, sizeof(data)) == sizeof(data) &&
       validCalibration(data);
+  // Sin "trot", la calibracion se hizo con la orientacion 1.
+  const uint8_t madeWith = preferences.getUChar("trot", 1);
   preferences.end();
+  // Si la pantalla se giro 180 grados desde entonces, basta invertir los ejes.
+  if ((madeWith ^ tft.getRotation()) == 2) data[4] ^= 2 | 4;
   if (found) {
     tft.setTouch(data);
     memcpy(cal, data, sizeof(cal));
