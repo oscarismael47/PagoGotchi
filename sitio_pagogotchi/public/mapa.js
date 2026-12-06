@@ -51,35 +51,68 @@
     ctx.fillText(text, x, y);
   }
 
-  // Gotchi en pequeno, con la cara segun lo que esta haciendo.
-  function drawPet(ctx, x, y, size, state) {
-    const failed = state === 'failed';
-    const edge = '#1c9c78';
-    line(ctx, { x, y: y - size }, { x, y: y - size * 1.45 }, edge, size * 0.14);
-    circle(ctx, x, y - size * 1.5, size * 0.28, COLORS.yellow);
-    circle(ctx, x - size * 0.5, y - size * 1.05, size * 0.24, '#7edc5a');
-    circle(ctx, x, y, size, failed ? COLORS.red : COLORS.mint, edge, size * 0.12);
-    circle(ctx, x, y + size * 0.32, size * 0.62, '#c9fff0');
-    for (const side of [-1, 1]) {
-      const ex = x + side * size * 0.38;
-      const ey = y - size * 0.18;
-      if (state === 'paid') {
+  // Gotchi, el pato blanco: una pose segun lo que esta haciendo el equipo.
+  // Las imagenes son las poses de la mascota (239 x 312, fondo transparente).
+  const POSES = {
+    waiting: 'espera', requesting: 'pide', paid: 'pagado', failed: 'falla',
+  };
+  const POSE_RATIO = 239 / 312;
+  const poses = {};
+  const loaded = new Set();
+  const onLoaded = [];
+  for (const [state, name] of Object.entries(POSES)) {
+    const image = new Image();
+    image.onload = () => {
+      loaded.add(state);
+      onLoaded.forEach((repaint) => repaint());
+    };
+    image.src = `gotchi/${name}.png`;
+    poses[state] = image;
+  }
+
+  // Marca sobre la cabeza, como en las animaciones: moneda al cobrar, cruz roja
+  // si falla y ondas de radio mientras pide.
+  function drawBadge(ctx, x, y, height, state) {
+    const r = height * 0.125;
+    const bx = x + height * 0.3;
+    const by = y - height * 0.5;
+    if (state === 'paid') {
+      circle(ctx, bx, by, r, COLORS.yellow, '#b8860b', r * 0.18);
+      ctx.font = `800 ${r * 1.3}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#7a5600';
+      ctx.fillText('$', bx, by + r * 0.06);
+    } else if (state === 'failed') {
+      circle(ctx, bx, by, r, COLORS.red, '#ffffff', r * 0.14);
+      const k = r * 0.42;
+      line(ctx, { x: bx - k, y: by - k }, { x: bx + k, y: by + k }, '#ffffff', r * 0.3);
+      line(ctx, { x: bx + k, y: by - k }, { x: bx - k, y: by + k }, '#ffffff', r * 0.3);
+    } else if (state === 'requesting') {
+      ctx.lineCap = 'round';
+      for (const k of [0.45, 0.9, 1.35]) {
         ctx.beginPath();
-        ctx.arc(ex, ey + 0.08 * size, size * 0.2, Math.PI, Math.PI * 2);
-        ctx.strokeStyle = '#0b1226';
-        ctx.lineWidth = size * 0.13;
+        ctx.arc(bx, by + r * 0.9, r * k, Math.PI * 1.22, Math.PI * 1.78);
+        ctx.strokeStyle = COLORS.blue;
+        ctx.lineWidth = r * 0.26;
         ctx.stroke();
-      } else {
-        circle(ctx, ex, ey, size * 0.18, '#0b1226');
-        circle(ctx, ex + size * 0.05, ey - size * 0.05, size * 0.06, '#ffffff');
       }
     }
-    ctx.beginPath();
-    ctx.arc(x, y + size * (failed ? 0.5 : 0.18), size * 0.2,
-      failed ? Math.PI : 0, failed ? Math.PI * 2 : Math.PI);
-    ctx.strokeStyle = '#0b1226';
-    ctx.lineWidth = size * 0.11;
-    ctx.stroke();
+  }
+
+  // (x, y) es el centro del cuerpo; size es una cuarta parte, mas o menos, de
+  // la altura del pato.
+  function drawPet(ctx, x, y, size, state) {
+    const image = poses[state] || poses.waiting;
+    if (!loaded.has(state in poses ? state : 'waiting')) {
+      circle(ctx, x, y, size, state === 'failed' ? COLORS.red : '#ffffff',
+        '#0b1226', size * 0.12);
+      return;
+    }
+    const height = size * 3.4;
+    ctx.drawImage(image, x - height * POSE_RATIO / 2, y - height * 0.58,
+      height * POSE_RATIO, height);
+    drawBadge(ctx, x, y, height, state);
   }
 
   function box(ctx, x, y, w, h, radius, fill, stroke, width) {
@@ -163,7 +196,13 @@
     const ctx = canvas.getContext('2d');
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     if (type === 'device') {
-      drawPet(ctx, size / 2, size * 0.62, size * 0.32, 'waiting');
+      // La imagen puede tardar en cargar: se dibuja otra vez al terminar.
+      const paintPet = () => {
+        ctx.clearRect(0, 0, size, size);
+        drawPet(ctx, size / 2, size * 0.57, size * 0.27, 'waiting');
+      };
+      paintPet();
+      onLoaded.push(paintPet);
     } else {
       const color = { repeater: COLORS.blue, gateway: COLORS.mint,
         server: COLORS.purple }[type];

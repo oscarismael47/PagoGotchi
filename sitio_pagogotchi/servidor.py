@@ -28,7 +28,13 @@ STATIC_FILES = {
     "/sim.js": ("sim.js", "text/javascript"),
     "/mapa.js": ("mapa.js", "text/javascript"),
     "/app.js": ("app.js", "text/javascript"),
+    "/respaldo.js": ("respaldo.js", "text/javascript"),
     "/calles.json": ("calles.json", "application/json"),
+    # El pato blanco (Gotchi), una imagen por lo que esta haciendo el equipo.
+    "/gotchi/espera.png": ("gotchi/espera.png", "image/png"),
+    "/gotchi/pide.png": ("gotchi/pide.png", "image/png"),
+    "/gotchi/pagado.png": ("gotchi/pagado.png", "image/png"),
+    "/gotchi/falla.png": ("gotchi/falla.png", "image/png"),
 }
 
 MAX_AMOUNT_CENTS = 99_999_999
@@ -228,9 +234,17 @@ class Store:
                 }
                 for r in db.execute("SELECT * FROM accounts ORDER BY created, rowid")
             ]
+            # Cobros pagados por equipo: de ahi sale el nivel de su Gotchi.
+            paid = {
+                r["device_id"]: r["n"]
+                for r in db.execute(
+                    "SELECT device_id, COUNT(*) n FROM charges "
+                    "WHERE status = 'PAGADO' GROUP BY device_id")
+            }
             devices = [
                 {"id": r["id"], "name": r["name"], "accountId": r["account_id"],
-                 "canLink": r["account_id"] == PRINCIPAL_ACCOUNT}
+                 "canLink": r["account_id"] == PRINCIPAL_ACCOUNT,
+                 "paid": paid.get(r["id"], 0)}
                 for r in db.execute("SELECT * FROM devices ORDER BY created, rowid")
             ]
             charges = [
@@ -451,7 +465,9 @@ class Handler(BaseHTTPRequestHandler):
     def reply(self, status: HTTPStatus, body: bytes, content_type: str) -> None:
         try:
             self.send_response(status)
-            self.send_header("Content-Type", f"{content_type}; charset=utf-8")
+            if content_type.startswith(("text/", "application/json")):
+                content_type += "; charset=utf-8"
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")

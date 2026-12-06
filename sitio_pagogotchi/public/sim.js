@@ -8,11 +8,19 @@
 (function (root) {
   'use strict';
 
-  // Bytes de datos de cada mensaje, mas la cabecera (protocolo y direcciones).
-  const HEADER_BYTES = 26;
+  // Bytes de datos de cada mensaje, mas lo que agrega el protocolo v3: 12 de
+  // cabecera, 5 del mensaje (tipo y referencia) y 8 de etiqueta de AES-CCM. Las
+  // tramas de las placas miden 25 (sin datos) a 219 bytes (parte de resultado).
+  // SOLICITUD, FALTAN, AVISO, CONFIRMA y CONSULTA salen de tramas medidas con las
+  // placas; ERROR es un supuesto.
+  const HEADER_BYTES = 25;
   const DATA_BYTES = {
-    SOLICITUD: 40, FALTAN: 8, AVISO: 24, CONFIRMA: 4, CONSULTA: 12, ERROR: 8,
+    SOLICITUD: 32, FALTAN: 1, AVISO: 47, CONFIRMA: 0, CONSULTA: 26, ERROR: 8,
   };
+  // Gotchi, la mascota (un pato blanco), sube de nivel con los cobros pagados de
+  // su equipo: el nivel n se alcanza con GOTCHI_LEVELS[n - 1] cobros. No cambia de
+  // forma; los umbrales son los del firmware (petLevel en pagogotchi_app/app.h).
+  const GOTCHI_LEVELS = [0, 1, 3, 6, 10, 15, 21, 28, 36, 45];
   // Tipos de cobro: bytes de la respuesta y conducta del cliente (supuestos;
   // los 520 bytes del QR se midieron en las placas).
   const OPERATIONS = {
@@ -31,7 +39,9 @@
       expired: 'Enlace sin pagar',
     },
   };
-  const PART_BYTES = 200;
+  // Cada parte lleva hasta 192 bytes del resultado mas 2 (numero y total).
+  const PART_BYTES = 192;
+  const PART_INDEX_BYTES = 2;
 
   const REQUEST_TIMEOUT_MS = 12000;
   const MAX_ATTEMPTS = 4;
@@ -781,13 +791,13 @@
       const total = Math.ceil(bytes / PART_BYTES);
       const sequence = only || [...Array(total).keys()];
       // Deja tiempo a los repetidores antes de mandar la siguiente parte.
-      const gap = airtimeMs(HEADER_BYTES + PART_BYTES, this.options.bandwidth) *
-        (1 + route.relays.length) + 300;
+      const gap = airtimeMs(HEADER_BYTES + PART_INDEX_BYTES + PART_BYTES,
+        this.options.bandwidth) * (1 + route.relays.length) + 300;
       sequence.forEach((seq, index) => {
         const size = Math.min(PART_BYTES, bytes - seq * PART_BYTES);
         this.downlink(route, this.packet('PARTE', 'SERVIDOR', session.deviceId, {
           requestId: session.requestId, chargeId: session.chargeId,
-          seq, total, dataBytes: size,
+          seq, total, dataBytes: size + PART_INDEX_BYTES,
         }), index * gap);
       });
     }
@@ -852,13 +862,22 @@
     }
   }
 
+  // Nivel (1 a 10) de un Gotchi segun sus cobros pagados, y cuantos faltan para
+  // el siguiente (null en el nivel maximo).
+  function gotchiLevel(paid) {
+    let level = 1;
+    GOTCHI_LEVELS.forEach((needed, index) => { if (paid >= needed) level = index + 1; });
+    const next = level < GOTCHI_LEVELS.length ? GOTCHI_LEVELS[level] - paid : null;
+    return { level, max: GOTCHI_LEVELS.length, next };
+  }
+
   function formatMoney(cents) {
     return '$' + (cents / 100).toLocaleString('es-MX',
       { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   }
 
   const api = {
-    Simulation, airtimeMs, formatMoney, ACTIVITY, OPERATIONS,
+    Simulation, airtimeMs, formatMoney, gotchiLevel, ACTIVITY, OPERATIONS,
   };
   if (typeof module !== 'undefined') module.exports = api;
   else root.PagoGotchiSim = api;

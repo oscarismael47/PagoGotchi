@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>PagoGotchi | Red y cuentas</title>
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/estilos.css">
+  <link rel="icon" type="image/png" href="gotchi/espera.png">
+  <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
   <header>
-    <div class="brand"><span>Pago</span>Gotchi</div>
+    <div class="brand"><img src="gotchi/espera.png" alt="" width="26" height="34"><div><span>Pago</span>Gotchi</div></div>
     <nav aria-label="Secciones">
       <a href="#red" data-tab="red">Red</a>
       <a href="#cuentas" data-tab="cuentas">Cuentas</a>
       <a href="#equipos" data-tab="equipos">Equipos</a>
       <a href="#cobros" data-tab="cobros">Cobros</a>
     </nav>
-    <span class="tag">Simulación · no usa Pey ni mueve dinero</span>
+    <span class="tag" id="mode-tag">Simulación · no usa Pey ni mueve dinero</span>
   </header>
 
   <p id="message" role="status" hidden></p>
@@ -130,6 +130,9 @@
       <p class="note">Cada cuenta recibe un ID propio. En esta simulación apruebas
         o rechazas la cuenta; en Pey real la revisión puede tardar hasta 5 días hábiles.
         Usa solo cuentas de ejemplo.</p>
+      <p class="note" id="local-note" hidden><strong>Demostración en tu navegador.</strong>
+        Lo que escribas aquí (cuentas, CLABE, equipos) vive solo en esta pestaña: no se
+        envía a ningún servidor y se pierde al recargar la página.</p>
       <form id="account-form" class="card">
         <label>Nombre del negocio <input name="alias" required maxlength="255"></label>
         <label>Titular <input name="name" required maxlength="255" autocomplete="off"></label>
@@ -174,7 +177,7 @@
       </div>
       <div class="table"><table>
         <thead><tr><th>ID del equipo</th><th>Nombre</th><th>Cuenta enlazada</th>
-          <th>Acciones</th></tr></thead>
+          <th>Gotchi</th><th>Acciones</th></tr></thead>
         <tbody id="devices"></tbody>
       </table></div>
     </section>
@@ -191,8 +194,9 @@
     </section>
   </main>
 
-  <script src="/sim.js"></script>
-  <script src="/mapa.js"></script>
-  <script src="/app.js"></script>
+  <script src="sim.js"></script>
+  <script src="mapa.js"></script>
+  <script src="respaldo.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>

@@ -28,7 +28,10 @@ header {
   padding: 10px 16px;
   border-bottom: 2px solid var(--mint);
 }
-.brand { font-size: 22px; font-weight: 800; }
+.brand { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 800; }
+.brand img { height: 34px; width: auto; }
+h3.with-pet { display: flex; align-items: center; gap: 10px; }
+h3.with-pet img { height: 44px; width: auto; }
 .brand span { color: var(--mint); }
 nav { display: flex; gap: 4px; }
 nav a {

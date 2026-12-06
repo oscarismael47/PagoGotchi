@@ -1,7 +1,9 @@
-// Interfaz del sitio: administracion (guardada en el servidor) y vista de la red.
+// Interfaz del sitio: administracion y vista de la red. Los datos viven en el
+// servidor del sitio (servidor.py) o, si no lo hay (el sitio publicado como
+// archivos), en un respaldo dentro del navegador (respaldo.js).
 (function () {
   'use strict';
-  const { Simulation, formatMoney } = window.PagoGotchiSim;
+  const { Simulation, formatMoney, gotchiLevel } = window.PagoGotchiSim;
   const $ = (selector) => document.querySelector(selector);
 
   const ACCOUNT_STATES = {
@@ -35,7 +37,22 @@
     showMessage.timer = setTimeout(() => { box.hidden = true; }, 5000);
   }
 
+  // Respaldo en el navegador cuando no hay servidor del sitio.
+  let local = null;
+
+  async function chooseBackend() {
+    try {
+      const response = await fetch('api/estado', { cache: 'no-store' });
+      const type = response.headers.get('content-type') || '';
+      if (response.ok && type.includes('json')) return;
+    } catch { /* sin servidor: archivos estaticos o abierto desde un archivo */ }
+    local = new window.PagoGotchiLocal.LocalStore();
+    $('#mode-tag').textContent = 'Demostración en tu navegador · no se guarda nada ni se usa Pey';
+    $('#local-note').hidden = false;
+  }
+
   async function api(path, method = 'GET', body = undefined) {
+    if (local) return local.handle(method, path, body || {});
     let response;
     try {
       response = await fetch(path, {
@@ -60,6 +77,19 @@
 
   // ----------------------------------------------------------------- Datos
 
+  // Cobros pagados por equipo, para el nivel de su Gotchi.
+  let paidByDevice = new Map();
+
+  // "Nivel 3 de 10 · 4 cobros pagados" (y cuantos faltan para el siguiente).
+  function gotchiText(deviceId, withNext = false) {
+    const paid = paidByDevice.get(deviceId) || 0;
+    const { level, max, next } = gotchiLevel(paid);
+    const count = `${paid} ${paid === 1 ? 'cobro pagado' : 'cobros pagados'}`;
+    const rest = withNext && next !== null
+      ? ` · faltan ${next} para el nivel ${level + 1}` : '';
+    return `Nivel ${level} de ${max} · ${count}${rest}`;
+  }
+
   async function refresh() {
     try {
       data = await api('/api/estado');
@@ -68,6 +98,7 @@
       return;
     }
     accounts = new Map(data.accounts.map((account) => [account.id, account]));
+    paidByDevice = new Map(data.devices.map((device) => [device.id, device.paid || 0]));
     sim.setDevices(data.devices);
     if (selected && !sim.nodes.has(selected)) select(null);
     redraw('accounts', [data.accounts, data.devices], renderAccounts);
@@ -191,6 +222,7 @@
       el('td', {}, el('code', {}, device.id)),
       el('td', {}, device.name),
       el('td', {}, accountSelect(device)),
+      el('td', {}, gotchiText(device.id)),
       el('td', {}, el('div', { className: 'actions' },
         button('Ver en el mapa', () => { location.hash = `red/${device.id}`; }),
         button('Eliminar', () => {
@@ -199,7 +231,7 @@
           }
         }, 'danger')))));
     $('#devices').replaceChildren(...(rows.length ? rows
-      : [emptyRow(4, 'No hay equipos que mostrar.')]));
+      : [emptyRow(5, 'No hay equipos que mostrar.')]));
   }
 
   function renderCharges() {
@@ -303,8 +335,11 @@
 
     if (node?.type === 'device') {
       const account = () => accountById(node.accountId);
-      content.push(el('h3', {}, `PagoGotchi ${node.name}`));
+      content.push(el('h3', { className: 'with-pet' },
+        el('img', { src: 'gotchi/espera.png', alt: 'Gotchi, el pato blanco' }),
+        `PagoGotchi ${node.name}`));
       field('ID', () => node.id);
+      field('Gotchi', () => gotchiText(node.id, true));
       field('Cuenta', () => (account()
         ? `${account().alias} · ${ACCOUNT_STATES[account().status]}` : 'Sin enlazar'));
       field('ID de cuenta', () => account()?.id || '—');
@@ -545,7 +580,7 @@
   }
 
   async function loadStreets() {
-    const response = await fetch('/calles.json');
+    const response = await fetch('calles.json');
     if (!response.ok) throw new Error('No se pudo leer el mapa de calles.');
     sim.setStreets(await response.json());
   }
@@ -559,7 +594,7 @@
   }
 
   window.addEventListener('hashchange', route);
-  loadStreets().then(async () => {
+  chooseBackend().then(loadStreets).then(async () => {
     map = window.PagoGotchiMap.createMap($('#map'), sim, select);
     map.home();
     applyControls();
