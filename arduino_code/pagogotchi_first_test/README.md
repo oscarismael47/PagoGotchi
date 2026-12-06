@@ -7,8 +7,8 @@ El sketch dibuja una pantalla de inicio estilo app en la TFT ILI9488 de
 3.5 pulgadas, 480 x 320: seis accesos a la izquierda y el robot pixel art
 animado a la derecha, como en `home.png`. Los accesos son Cobro QR, Cobro por
 telefono, Historial, Clientes, Reportes y Ajustes. No usa panel tactil ni
-botones fisicos; el sitio de [`web_site`](../../web_site/README.md) puede
-cambiar las vistas enviando comandos por USB serial.
+botones fisicos; las vistas se cambian
+enviando comandos por USB serial.
 
 El avatar se dibuja en un sprite para evitar parpadeos y aparece en todas las
 vistas. Conserva el mismo diseño y realiza una actividad diferente en cada
@@ -56,8 +56,8 @@ PagoGotchi...`, `Interfaz lista; esperando comandos seriales.` y `READY`.
 La pantalla publica su vista actual como `STATE:SCREEN:<nombre>` al iniciar
 y despues de cada cambio; `SYNC` solicita nuevamente ese estado. En el flujo QR
 tambien publica `STATE:QR:<etapa>:<centavos>`, su estado Wi‑Fi y las filas del
-QR para que el sitio refleje la matriz. Consulta
-[`web_site/README.md`](../../web_site/README.md) para el protocolo serial.
+QR. El simulador web `web_site`, que usaba este protocolo, se retiro del
+repositorio; su codigo y la tabla de comandos quedan en el historial de Git.
 
 ## Cableado de la pantalla
 

@@ -17,12 +17,11 @@ constexpr uint8_t TOP_LEVEL = 10;
 constexpr uint32_t RETRY_MS = 10000;  // tras un archivo que no se pudo leer
 // En el mismo orden que Clip.
 const char* const FILE_NAMES[] = {
-    "reposo", "sueno",    "caricia", "cobro",    "evolucion",
+    "reposo", "sueno",    "caricia", "cobro",    "nivel",
     "monto",  "telefono", "leyendo", "reportes", "ajustes",
-    "qr",     "buscando", "hambre",  "error",    "sinpago",
-    "hola"};
+    "qr",     "buscando", "hambre",  "error",    "sinpago"};
 constexpr uint8_t CLIP_COUNT = sizeof(FILE_NAMES) / sizeof(FILE_NAMES[0]);
-static_assert(CLIP_COUNT == static_cast<uint8_t>(Clip::HELLO) + 1,
+static_assert(CLIP_COUNT == static_cast<uint8_t>(Clip::UNPAID) + 1,
               "Falta el nombre de una animacion.");
 
 struct __attribute__((packed)) Header {
@@ -30,9 +29,10 @@ struct __attribute__((packed)) Header {
   uint16_t width, height, colors, frames, frameMs, mark;
 };
 
+// `level` solo importa en la subida de nivel: lleva el numero escrito.
 struct Step {
-  uint8_t level;
   Clip clip;
+  uint8_t level;
 };
 
 tinfl_decompressor* inflater = nullptr;
@@ -74,7 +74,10 @@ bool readExactly(void* out, size_t size) {
   return file.read(static_cast<uint8_t*>(out), size) == size;
 }
 
-bool open(uint8_t wanted, Clip clip) {
+// El pato es el mismo en todos los niveles: solo la subida tiene un archivo
+// por nivel.
+bool open(Clip clip, uint8_t wanted = 0) {
+  if (clip != Clip::LEVEL_UP) wanted = 0;
   const int key = wanted * CLIP_COUNT + static_cast<int>(clip);
   if (key == openKey) return true;
   if (!indices || !storageReady()) return false;
@@ -82,8 +85,12 @@ bool open(uint8_t wanted, Clip clip) {
   closeFile();
 
   char path[64];
-  snprintf(path, sizeof(path), "%s/n%02u_%s.pgc", CLIPS_DIR, wanted,
-           FILE_NAMES[static_cast<int>(clip)]);
+  if (clip == Clip::LEVEL_UP) {
+    snprintf(path, sizeof(path), "%s/nivel_%02u.pgc", CLIPS_DIR, wanted);
+  } else {
+    snprintf(path, sizeof(path), "%s/%s.pgc", CLIPS_DIR,
+             FILE_NAMES[static_cast<int>(clip)]);
+  }
   // Sin preguntar antes si existe: cada busqueda en la carpeta toma tiempo.
   file = SD.open(path, FILE_READ);
   if (!file || !readExactly(&header, sizeof(header)) ||
@@ -171,37 +178,31 @@ void clipsSetLevel(uint8_t value) {
 }
 
 void clipsPlay(Clip clip) {
-  if (playing(Clip::EVOLVE)) return;
+  if (playing(Clip::LEVEL_UP)) return;
   if (clip != Clip::PAY && playing(Clip::PAY)) return;
-  steps[0] = {level, clip};
+  steps[0] = {clip, level};
   stepCount = 1;
   stepIndex = 0;
   stepStart = millis();
 }
 
-uint32_t clipsEvolve(uint8_t from) {
+uint32_t clipsLevelUp() {
   stepCount = 0;
-  if (!open(from, Clip::PAY)) return 0;
+  if (!open(Clip::PAY)) return 0;
   const uint32_t payMs = header.frames * header.frameMs;
-  if (!open(level, Clip::EVOLVE)) return 0;
+  if (!open(Clip::LEVEL_UP, level)) return 0;
   const uint32_t reveal = payMs + header.mark * header.frameMs;
-  steps[0] = {from, Clip::PAY};
-  steps[1] = {level, Clip::EVOLVE};
+  steps[0] = {Clip::PAY, level};
+  steps[1] = {Clip::LEVEL_UP, level};
   stepCount = 2;
   stepIndex = 0;
   stepStart = millis();
   return reveal;
 }
 
-bool clipsDrawFrame(TFT_eSprite& sprite, uint8_t wanted, Clip clip,
-                    uint16_t frame) {
-  if (!open(wanted, clip)) return false;
-  return show(sprite, min<uint16_t>(frame, header.frames - 1));
-}
-
 bool clipsDraw(TFT_eSprite& sprite, uint32_t now, Clip base) {
   while (stepIndex < stepCount) {
-    if (!open(steps[stepIndex].level, steps[stepIndex].clip)) break;
+    if (!open(steps[stepIndex].clip, steps[stepIndex].level)) break;
     // `now` puede ser algo anterior al momento en que empezo el paso.
     const int32_t elapsed = static_cast<int32_t>(now - stepStart);
     const uint32_t frame = max<int32_t>(elapsed, 0) / header.frameMs;
@@ -210,6 +211,6 @@ bool clipsDraw(TFT_eSprite& sprite, uint32_t now, Clip base) {
     stepStart = now;
   }
   stepCount = 0;
-  if (!open(level, base) && !open(level, Clip::IDLE)) return false;
+  if (!open(base) && !open(Clip::IDLE)) return false;
   return show(sprite, (now / header.frameMs) % header.frames);
 }

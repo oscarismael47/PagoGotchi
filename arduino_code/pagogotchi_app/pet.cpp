@@ -730,23 +730,14 @@ void petSetLevel(uint8_t level, uint8_t aura) {
   clipsSetLevel(formLevel);
 }
 
-uint32_t petEvolve(uint8_t fromLevel) {
+uint32_t petLevelUp(uint8_t fromLevel) {
   evolveFrom = constrain(fromLevel, 1, PET_MAX_LEVEL);
   sleeping = false;
   reaction = Reaction::EVOLVE;
   reactionStart = millis();
   nextEmit = 0;
-  const uint32_t reveal = clipsEvolve(evolveFrom);
+  const uint32_t reveal = clipsLevelUp();
   return reveal ? reveal : PET_REVEAL_MS;
-}
-
-bool petDrawIntro(uint16_t frame, int16_t x, int16_t y) {
-  if (!sprite || !clipsDrawFrame(*sprite, PET_OFFICIAL_LEVEL, Clip::HELLO,
-                                 frame)) {
-    return false;
-  }
-  blit(*display, *sprite, 0, 0, PET_W, PET_H, x, y);
-  return true;
 }
 
 void petRender(uint32_t now, int16_t screenX, int16_t screenY,
