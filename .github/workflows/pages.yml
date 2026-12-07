@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'sitio_pagogotchi_public/**'
+      - 'sitio_pagogotchi_admin/public/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -25,8 +26,12 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      # El simulador de la red queda en /simulador/ del mismo sitio.
+      - run: |
+          cp -r sitio_pagogotchi_public _sitio
+          cp -r sitio_pagogotchi_admin/public _sitio/simulador
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: sitio_pagogotchi_public
+          path: _sitio
       - id: deploy
         uses: actions/deploy-pages@v4

@@ -141,6 +141,10 @@ servidor: tiene el suyo, con Pey simulado y otra base de datos.
 
 ## Publicarlo sin servidor
 
+Está publicado en <https://oscarismael47.github.io/PagoGotchi/simulador/>: el flujo
+`.github/workflows/pages.yml` copia `public/` junto al sitio público cada vez que
+cambia en `main`.
+
 El sitio también funciona como **archivos estáticos**. Si no encuentra
 `servidor.py`, usa un respaldo dentro del navegador (`public/respaldo.js`) que
 aplica las mismas reglas con cuentas, equipos, cobros y pagos ficticios. Los datos
