@@ -18,4 +18,4 @@ La sección "Míralo por todos lados" es un modelo hecho con objetos 3D reales (
   `NODE_PATH=<carpeta>/node_modules npx esbuild src/modelo3d.js --bundle --minify --format=iife --outfile=modelo3d.js`
 - Sin WebGL la sección muestra una foto del equipo.
 
-El video `media/prueba1.mp4` es la prueba del equipo girada a horizontal y comprimida; el original queda en `hardware/PagoGotchi/`.
+El video `media/como_funciona.mp4` es una copia del que genera `publicacion/crear_video.py`. El video `media/prueba1.mp4` es la prueba del equipo girada a horizontal y comprimida; el original queda en `hardware/PagoGotchi/`.
