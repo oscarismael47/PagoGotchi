@@ -8,6 +8,8 @@ tiene internet. Además funciona como una mascota virtual para gestionar cobros:
 **Gotchi**, su personaje, come monedas cuando cobras, sube de nivel con cada cobro
 y pide cobros cuando tiene hambre.
 
+**Sitio:** <https://oscarismael47.github.io/PagoGotchi/>
+
 > **Estado actual:** prototipo en desarrollo. Con cobros reales se probaron el
 > QR, la confirmación del pago, el cobro por teléfono, los enlaces de pago, la
 > conciliación y el vencimiento. Con el servidor propio se verificó un cobro QR
@@ -210,10 +212,11 @@ En orden de prioridad:
 
 [`sitio_pagogotchi_public`](sitio_pagogotchi_public/README.md) es la página de
 presentación para el público, con un modelo 3D del equipo y un video de la
-prueba. Es estática:
+prueba, publicada en <https://oscarismael47.github.io/PagoGotchi/>. Es estática;
+para verla en local:
 
 ```powershell
-py -m http.server 8000 --bind 127.0.0.1 --directory sitio_pagogotchi_public
+py sitio_pagogotchi_public/servir.py 8000
 ```
 
 [`sitio_pagogotchi_admin`](sitio_pagogotchi_admin/README.md) es una
