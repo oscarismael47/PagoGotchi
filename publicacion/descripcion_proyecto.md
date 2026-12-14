@@ -20,17 +20,9 @@ paga, y PagoGotchi muestra "¡COBRADO!". Además guarda el historial, muestra
 reportes y propone una meta semanal de cobros. Gotchi, un pato blanco que vive en
 el equipo, celebra cada venta y sube de nivel con los cobros pagados.
 
-## Cómo usa el API de pey
+## Seguridad
 
-Un servidor propio es el único que guarda el token y llama al API:
-
-- `POST /codi/qr`: genera el cobro con código QR.
-- `POST /codi/pn`: envía el cobro al celular del cliente.
-- `POST /payment-link/create`: crea un enlace de pago.
-- `GET /transaction/...` y `GET /payment-link/{id}`: consultan el estado. Cuando
-  el cobro está pagado, el servidor avisa por radio al equipo, que responde
-  confirmando que recibió el aviso.
-- `GET /transaction/api-key`: concilia los pagos registrados con los del equipo.
+Un servidor propio es el único que guarda el token y llama al API de Pey.
 
 Los mensajes entre el equipo y el servidor van cifrados con AES-CCM, con una clave
 distinta por equipo. El gateway y el repetidor no tienen claves ni el token.
@@ -52,8 +44,8 @@ la red.
 
 ## Para quién y qué sigue
 
-Para vendedores ambulantes y de mercado, ferias y comunidades con mala señal. Un
-gateway puede compartirse entre varios puestos. Sigue probar con vendedores, medir
-el alcance en otros entornos, atender varios equipos a la vez y definir costos.
+Para vendedores ambulantes y de mercado, ferias y comunidades con mala señal. La
+red está diseñada para varios equipos; falta probarlo con varios a la vez. Sigue
+probar con vendedores, medir el alcance en otros entornos y definir costos.
 
 Demo y video: <https://oscarismael47.github.io/PagoGotchi/>
