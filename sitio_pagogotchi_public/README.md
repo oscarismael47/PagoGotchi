@@ -4,9 +4,10 @@ Página de presentación para el público general. Es estática (HTML, CSS y un 
 
 - Ver en local: `py sitio_pagogotchi_public/servir.py 8200` y abrir http://127.0.0.1:8200 (usa un servidor con soporte de Range; con `http.server` los videos no dejan adelantar ni retroceder)
 - Publicar: subir la carpeta tal cual a cualquier hosting estático (GitHub Pages, Netlify, etc.).
+- Mapas de las pruebas de distancia (`img/pruebas/`): copias en WebP de `mapas/`, que se generan con `scripts/create_distance_maps.py`.
 - Imágenes: copiadas de `scripts/mascota/Pato blanco animaciones/` (poses y GIF).
 
-Reglas de contenido: no mencionar precios, no nombrar al proveedor de pagos, no prometer alcances de radio (aún no medidos) y presentar cobro QR, por teléfono y enlace de pago como funciones disponibles.
+Reglas de contenido: no mencionar precios, no nombrar al proveedor de pagos, no prometer alcances de radio (solo se citan los medidos, como resultados de prueba y no como garantía) y presentar cobro QR, por teléfono y enlace de pago como funciones disponibles.
 
 ## Modelo 3D
 

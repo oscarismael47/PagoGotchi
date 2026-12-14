@@ -38,7 +38,7 @@ cuando cobras, sube de nivel con cada cobro (10 niveles) y pide cobros cuando
 tiene hambre. Además propone una meta semanal de cobros según el historial.
 
 ### ¿Qué sigue?
-Medir alcance y capacidad de la radio en campo, probar con vendedores, definir
+Medir en campo la capacidad de la radio y el alcance en más entornos, probar con vendedores, definir
 costo y modelo de negocio, y revisar los requisitos legales de la banda.
 
 ## Técnicas
@@ -58,9 +58,11 @@ costo y modelo de negocio, y revisar los requisitos legales de la banda.
    cifrada; el equipo muestra "¡COBRADO!". Hasta entonces no se da por pagado.
 
 ### ¿Qué alcance tiene? ⚠️
-No está medido. Se probó con las placas juntas y con un cobro real, no a
-distancia. Depende de edificios, paredes y altura de las antenas. Por eso el
-sitio no promete una cifra. **Pendiente:** medir en campo.
+En tres pruebas en zona urbana, con un repetidor, funcionó con 327, 365 y 689 m
+en línea recta entre el gateway y el PagoGotchi; el salto más largo fue de 400 m
+(mapas en el sitio). No es una distancia garantizada: depende de edificios,
+paredes y altura de las antenas. **Pendiente:** medir otros entornos, buscar el
+límite y comprobar un caso donde se confirme que el repetidor es necesario.
 
 ### ¿Cuántos equipos aguanta un solo canal? ⚠️
 No está medido. Todos comparten una frecuencia y solo uno transmite a la vez.

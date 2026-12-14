@@ -160,3 +160,10 @@ body{overflow-x:hidden}
 .wide-video{max-width:880px;margin:0 auto;border-radius:22px;padding:10px;background:#e9edf7;box-shadow:0 24px 60px rgba(0,0,0,.5)}
 .wide-video video{display:block;width:100%;border-radius:14px;background:#000;aspect-ratio:864/480}
 @media(max-width:560px){.scene3d{height:380px}}
+
+/* ---- Pruebas de distancia ---- */
+.maps{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px}
+.map{margin:0;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 8px 24px rgba(13,21,48,.08)}
+.map img{display:block;width:100%;height:auto}
+.map figcaption{padding:14px 18px}
+.map figcaption span{display:block;font-size:.9rem;opacity:.75}

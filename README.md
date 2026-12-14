@@ -13,8 +13,10 @@ y pide cobros cuando tiene hambre.
 > **Estado actual:** prototipo en desarrollo. Con cobros reales se probaron el
 > QR, la confirmación del pago, el cobro por teléfono, los enlaces de pago, la
 > conciliación y el vencimiento. Con el servidor propio se verificó un cobro QR
-> con su aviso de pago, también a través del repetidor. El **alcance LoRa todavía
-> no se ha medido**: las pruebas se hicieron con las placas cercanas.
+> con su aviso de pago, también a través del repetidor. En **pruebas de distancia**
+> en zona urbana, con un repetidor, se lograron hasta **689 m en línea recta**
+> entre el gateway y PagoGotchi ([resultados](Experiments.md)). No es un alcance
+> garantizado.
 
 ## Para quién es
 
@@ -90,7 +92,7 @@ Cancelar un cobro en PagoGotchi no lo anula en Pey.
 | Heltec ESP32 LoRa 32 V4 | Controlador de PagoGotchi, con radio SX1262 | En uso |
 | Segunda Heltec ESP32 LoRa 32 V4 | Gateway: LoRa a Wi-Fi, con estado en su OLED | En uso |
 | TFT ILI9488 de 3.5" táctil (XPT2046), 480 x 320, SPI | Pantalla y entrada de datos | Por probar |
-| Tercera Heltec ESP32 LoRa 32 V4 | Repetidor LoRa (opcional) | Verificado con las placas juntas; falta probarlo a distancia |
+| Tercera Heltec ESP32 LoRa 32 V4 | Repetidor LoRa (opcional) | Probado a distancia; falta un caso donde se confirme que es necesario |
 | Batería de 3.7 V y 1200 mAh, TP4056 e interruptor | Alimentación portátil | En uso |
 | Teclado matricial 4x4 | Entrada anterior; el táctil usa uno de sus pines | Reemplazado por el táctil |
 | Módulo GPS (conector GNSS de la placa) | Ubicación y hora; pines reservados, sin firmware | Pendiente |
@@ -200,8 +202,8 @@ reinicia: ciérralo antes de probar.
 
 En orden de prioridad:
 
-1. **Medir el alcance LoRa**, la principal ventaja y aún sin comprobar a
-   distancia, incluido un caso donde el repetidor sea necesario.
+1. **Seguir midiendo el alcance LoRa** en otros entornos y comprobar un caso
+   donde el repetidor sea necesario.
 2. **Probar fallas:** gateway apagado o sin Wi-Fi.
 3. **Atender varios PagoGotchi con un gateway** para repartir su costo. Hoy
    atiende una solicitud a la vez y no se ha probado con varios.
@@ -246,7 +248,7 @@ El desarrollo avanza por pruebas. El plan y los resultados de cada una están en
 | Prueba | Tema | Código |
 |---|---|---|
 | 1 y 2 | ESP32-WROOM-32 con TFT, controlada por USB (el simulador web se retiró) | [pagogotchi_first_test](arduino_code/pagogotchi_first_test/README.md) |
-| 3 | Comunicación LoRa entre dos Heltec (faltan pruebas de alcance) | [pagogotchi_lora_test](arduino_code/pagogotchi_lora_test/README.md) |
+| 3 | Comunicación LoRa entre dos Heltec (el alcance se midió después, en la prueba 10) | [pagogotchi_lora_test](arduino_code/pagogotchi_lora_test/README.md) |
 | 4 | Heltec con pantalla TFT | [pagogotchi_heltec_tft_test](arduino_code/pagogotchi_heltec_tft_test/README.md) |
 | 5 | Heltec con TFT, teclado y microSD | [pagogotchi_heltec_perifericos_test](arduino_code/pagogotchi_heltec_perifericos_test/README.md) |
 | 6 y 7 | Aplicación PagoGotchi y QR de cobro real por Wi-Fi | [pagogotchi_app](arduino_code/pagogotchi_app/README.md) |
