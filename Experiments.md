@@ -330,6 +330,28 @@ Pendiente: probar contra Pey real el cobro por teléfono, el enlace, la
 conciliación y el registro de cuenta; registrar la cuenta desde el equipo y
 publicar el servidor con HTTPS.
 
+**Pruebas de distancia con repetidor:** tres recorridos con el enlace PagoGotchi ↔
+repetidor ↔ gateway, los tres con resultado correcto. Las distancias son en línea
+recta, calculadas a partir de las coordenadas GPS de cada punto.
+
+| Prueba | Gateway a repetidor | Repetidor a PagoGotchi | Gateway a PagoGotchi | Resultado |
+|---|---|---|---|---|
+| 1 | 80 m | 259 m | 327 m | Correcto |
+| 2 | 325 m | 400 m | 689 m | Correcto |
+| 3 | 150 m | 215 m | 365 m | Correcto |
+
+Coordenadas (latitud, longitud). El servidor (21.063771, -101.561565) y el
+gateway (21.063711, -101.561608) no se movieron; estaban a 8 m entre sí.
+
+| Prueba | Repetidor | PagoGotchi |
+|---|---|---|
+| 1 | 21.063616, -101.562370 | 21.064742, -101.564559 |
+| 2 | 21.064757, -101.564532 | 21.067781, -101.566619 |
+| 3 | 21.064777, -101.560718 | 21.066209, -101.559328 |
+
+Falta comprobar en los mismos puntos, con el repetidor apagado, si el enlace
+directo falla y el repetidor es necesario.
+
 ### Undécima prueba. Audio con el amplificador MAX98357A
 
 **Objetivo:** Dar sonido a PagoGotchi con el amplificador I2S MAX98357A y una bocina, sin perder la pantalla, la microSD, el teclado ni la radio LoRa.
