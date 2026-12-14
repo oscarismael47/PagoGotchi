@@ -10,9 +10,11 @@ PagoGotchi ◀── LoRa ──▶ Gateway ◀── HTTPS ──▶ Servidor �
                                    avisos de Pey (webhooks)
 ```
 
-> **Estado:** probado en la computadora y con las dos placas Heltec. Contra Pey
-> real se probó **un cobro QR pagado, con su aviso**; el resto solo con Pey
-> simulado o falso. No hay nodos router.
+> **Estado:** probado en la computadora y con las placas Heltec. Contra Pey real
+> se probaron el cobro QR con su aviso (también a través del
+> [repetidor](../arduino_code/pagogotchi_repetidor/README.md)), el cobro por
+> teléfono, los enlaces de pago y la conciliación. Falta probar el registro de
+> una cuenta.
 
 Es distinto de [`sitio_pagogotchi_admin`](../sitio_pagogotchi_admin/README.md), que simula la red
 en un mapa y nunca llama a Pey.
@@ -153,7 +155,6 @@ El programa habla HTTP. Para usarlo fuera de tu computadora:
 
 1. Registrar la cuenta desde el PagoGotchi
    ([pendiente en el firmware](PROTOCOLO.md#pendiente-en-el-firmware)).
-2. Probar con `--pey real` el cobro por teléfono, el enlace, la conciliación y el
-   registro de cuenta, y confirmar los webhooks con Pey.
-3. Nodos router y varios canales de radio.
+2. Probar con `--pey real` el registro de cuenta y confirmar los webhooks con Pey.
+3. Probar un caso donde el repetidor sea necesario, y varios canales de radio.
 4. Panel de administración y publicación con HTTPS.

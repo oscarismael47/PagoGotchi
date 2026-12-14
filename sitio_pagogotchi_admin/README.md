@@ -136,7 +136,7 @@ La red es una propuesta. Lo que ya existe se ha probado con **un** PagoGotchi,
 **un** repetidor y **un** gateway, más un servidor propio con cobros reales de
 Pey: [servidor_pagogotchi](../servidor_pagogotchi/README.md) y el
 [repetidor](../arduino_code/pagogotchi_repetidor/README.md). Falta probar varios
-PagoGotchi con un gateway, varios gateways y el alcance. Este sitio no usa ese
+PagoGotchi con un gateway, varios gateways y el alcance en más entornos. Este sitio no usa ese
 servidor: tiene el suyo, con Pey simulado y otra base de datos.
 
 ## Publicarlo sin servidor
@@ -204,7 +204,9 @@ las antenas y de los obstáculos.
 [estudio]: https://assets-eu.researchsquare.com/files/rs-9618739/v1/98e00dd9-a9d5-4666-bada-7f160821050c.pdf
 [semtech]: https://www.semtech.com/uploads/technology/LoRa/lora-and-lorawan.pdf
 
-El firmware actual usa SF9, 125 kHz y 10 dBm, y **no se ha medido su alcance**.
+El firmware actual usa SF9, 125 kHz y 10 dBm; en pruebas en zona urbana, con un
+repetidor, llegó hasta 689 m en línea recta entre el gateway y el PagoGotchi
+([resultados](../Experiments.md)).
 El simulador empieza con 1.5 km hacia un PagoGotchi y 3 km entre antenas. Es un
 supuesto optimista para la ciudad, que exige antenas en alto; ambos valores se
 pueden cambiar.

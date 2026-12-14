@@ -20,7 +20,9 @@ momento que le pagaron. **Quien paga si necesita internet** en su telefono.
 
 Cuando el servidor usa Pey simulado aparece la etiqueta `SIMUL`: **esos cobros
 no son reales**, pero se guardan en el historial real si el modo demo esta
-apagado. El alcance a distancia todavia no se ha medido.
+apagado. En pruebas en zona urbana, con un repetidor, se lograron hasta 689 m en linea
+recta entre el gateway y PagoGotchi ([resultados](../../Experiments.md)); no es
+un alcance garantizado.
 
 ## Preparacion
 

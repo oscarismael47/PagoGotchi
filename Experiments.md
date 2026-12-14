@@ -8,11 +8,12 @@
 
 ## Estado actual del desarrollo
 
-En desarrollo. Ya se recibieron dos placas Heltec ESP32 LoRa 32 V4 para iniciar
-la tercera prueba. La placa ESP32-WROOM-32 sigue disponible para avanzar con la
-interfaz gráfica y las funcionalidades básicas del dispositivo.
-
-Esta etapa permitirá desarrollar y probar componentes del sistema sin depender todavía de la conectividad LoRa.
+En desarrollo. La aplicación corre en una Heltec ESP32 LoRa 32 V4 con pantalla
+táctil y pide los cobros por LoRa a través de un gateway y un servidor propio,
+con un repetidor opcional. Se verificó un cobro real por QR de punta a punta y se
+hicieron pruebas de distancia (hasta 689 m, ver la décima prueba). Falta probar
+un caso donde el repetidor sea necesario, varios equipos a la vez y el registro
+de una cuenta bancaria.
 
 ## Plan de pruebas
 
@@ -391,3 +392,6 @@ Todo el flujo de cobro se maneja con el dedo. El GPS queda documentado en el dia
 **Resultado obtenido (01/12/2026):** el código compila (51 % del programa, 13 % de memoria dinámica) y el diagrama quedó actualizado. Todavía no se probó en la placa: falta recablear la pantalla a los pines nuevos, y después la calibración, la precisión de los toques, el teclado en pantalla y la convivencia con la microSD. El GPS no tiene firmware.
 
 **Avance (05/12/2026):** la pantalla se giró 180 grados. También se probó firmware para el módulo GPS: llegaban frases NMEA válidas a 9600 baudios, pero con 0 a 3 satélites a la vista, sin obtener posición y con el aviso `ANTENNA OPEN`; no se confirmó una prueba a cielo abierto. La funcionalidad GPS se retiró. Falta comprobar el táctil con la pantalla girada.
+
+**Avance (09/12/2026):** el video de un cobro real muestra el equipo manejado con
+el táctil (menú y teclado en pantalla). No hay registro de medidas de precisión.

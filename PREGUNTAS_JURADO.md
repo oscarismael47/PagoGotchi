@@ -13,7 +13,8 @@ Las preguntas con 🌐 también están en la sección "Preguntas frecuentes" del
 ### ¿Quién lo usaría y por qué no usa un celular con datos? 🌐
 Vendedores de tianguis, mercados y ferias, y de zonas rurales o con cobertura
 mala. Ahí los datos fallan o se agotan. Con PagoGotchi el equipo del vendedor no
-necesita conexión; solo el gateway la necesita, y uno atiende a muchos equipos.
+necesita conexión; solo el gateway la necesita, y está diseñado para que uno
+atienda a varios equipos (falta probarlo).
 
 ### ¿Cuánto cuesta cada equipo y cómo se gana dinero? ⚠️
 Es el punto más débil: hay lista de componentes (placa Heltec V4, pantalla
@@ -22,9 +23,9 @@ modelo de ingresos definidos. **Pendiente:** calcular el costo de materiales y
 decidir si se vende el equipo, se renta o se cobra por servicio.
 
 ### ¿Quién pone el gateway? ⚠️
-Alguien debe tener una computadora con internet cerca. **Pendiente:** decidir si
-lo pone el propio vendedor, un comercio ancla o una red comunitaria. Un gateway
-atiende a muchos equipos, así que se puede compartir.
+Se necesita un Wi-Fi con internet donde poner el gateway, y un servidor. **Pendiente:** decidir si
+lo pone el propio vendedor, un comercio ancla o una red comunitaria. Está
+diseñado para compartirse entre varios equipos; falta probarlo.
 
 ### ¿Ya lo probó alguien que no sea el equipo? ⚠️
 Hasta ahora, no hay pruebas con vendedores reales. Sí hay un cobro real
@@ -52,10 +53,10 @@ costo y modelo de negocio, y revisar los requisitos legales de la banda.
    su copia.
 3. El gateway lo pasa al servidor por internet sin saber qué dice. El servidor
    usa la clave del equipo, descifra, revisa el contador (ignora copias) y pide
-   el QR al banco.
+   el QR al proveedor de pagos.
 4. El QR vuelve partido en pedazos cifrados; el equipo los junta y lo dibuja.
-5. El cliente paga, el banco avisa al servidor y este manda la confirmación
-   cifrada; el equipo muestra "¡COBRADO!". Hasta entonces no se da por pagado.
+5. El cliente paga; el servidor consulta al proveedor de pagos y, al ver el pago,
+   manda la confirmación cifrada; el equipo muestra "¡COBRADO!". Hasta entonces no se da por pagado.
 
 ### ¿Qué alcance tiene? ⚠️
 En tres pruebas en zona urbana, con un repetidor, funcionó con 327, 365 y 689 m
@@ -86,17 +87,17 @@ Cada pieza escucha el canal antes de transmitir y, si está ocupado, espera un
 rato al azar. Si aun así chocan, el equipo reintenta. Los repetidores evitan
 reenviar duplicados.
 
-### ¿Cuánto tarda en aparecer el código QR? 🌐 ⚠️
-Alrededor de 5 segundos en la medición que tenemos. Ojo: esa medición se hizo
-con servidor simulado (sin el banco real). **Pendiente:** medir también con el
-banco real y con repetidor.
+### ¿Cuánto tarda en aparecer el código QR? 🌐
+Alrededor de 5 segundos en una prueba real, con las placas y el servidor
+funcionando en una laptop. El tiempo depende de la conexión del gateway y del
+banco.
 
 ### ¿Cuánto dura la batería? ⚠️
 No está medido. **Pendiente:** medir consumo en uso y en reposo.
 
 ### ¿Funciona totalmente sin internet?
 No para cobros nuevos, porque el banco vive en internet. Lo que se evita es que
-cada vendedor necesite conexión: solo la necesita el gateway. El historial y los
+cada vendedor necesite conexión: solo la necesitan el gateway y el servidor. El historial y los
 reportes sí funcionan sin conexión.
 
 ### ¿Por qué LoRa y no Wi-Fi, Bluetooth o redes celulares? 

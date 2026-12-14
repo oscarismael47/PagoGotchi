@@ -11,9 +11,9 @@ PagoGotchi ◀── LoRa ──▶ Gateway ◀── Wi-Fi ──▶ Servidor �
 ## Donde colocarlo
 
 En un punto con Wi-Fi de 2.4 GHz y alimentacion permanente, lo mas alto y
-despejado posible respecto a donde se usara PagoGotchi, siempre con su antena. El
-**alcance todavia no se ha medido**; las pruebas se hicieron con las placas
-cercanas.
+despejado posible respecto a donde se usara PagoGotchi, siempre con su antena. En pruebas en zona urbana, con un repetidor, se lograron hasta 689 m en linea
+recta entre el gateway y PagoGotchi ([resultados](../../Experiments.md)); no es
+un alcance garantizado.
 
 ## Preparacion
 
@@ -77,7 +77,7 @@ El gateway que llamaba a Pey directamente (protocolo 2) esta en el commit
 
 ## Pendiente
 
-1. Pruebas de alcance. La compilacion usa la opcion por defecto sin amplificador
+1. Pruebas de alcance en mas entornos. La compilacion usa la opcion por defecto sin amplificador
    de radio (`LORA_FEM_TYPE`); elige la que corresponda a la revision de tus
    placas antes de medir.
 2. Probar el comportamiento sin Wi-Fi y con varios PagoGotchi.

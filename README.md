@@ -91,7 +91,7 @@ Cancelar un cobro en PagoGotchi no lo anula en Pey.
 |---|---|---|
 | Heltec ESP32 LoRa 32 V4 | Controlador de PagoGotchi, con radio SX1262 | En uso |
 | Segunda Heltec ESP32 LoRa 32 V4 | Gateway: LoRa a Wi-Fi, con estado en su OLED | En uso |
-| TFT ILI9488 de 3.5" táctil (XPT2046), 480 x 320, SPI | Pantalla y entrada de datos | Por probar |
+| TFT ILI9488 de 3.5" táctil (XPT2046), 480 x 320, SPI | Pantalla y entrada de datos | En uso |
 | Tercera Heltec ESP32 LoRa 32 V4 | Repetidor LoRa (opcional) | Probado a distancia; falta un caso donde se confirme que es necesario |
 | Batería de 3.7 V y 1200 mAh, TP4056 e interruptor | Alimentación portátil | En uso |
 | Teclado matricial 4x4 | Entrada anterior; el táctil usa uno de sus pines | Reemplazado por el táctil |

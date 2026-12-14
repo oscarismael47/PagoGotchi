@@ -45,8 +45,9 @@ cmp arduino_code/pagogotchi_gateway/lora_link.h arduino_code/pagogotchi_app/lora
 
 Lo más alto y despejado posible, entre el PagoGotchi y el gateway, con su antena
 puesta antes de encenderlo. Necesita alimentación permanente (USB o batería); no
-usa Wi-Fi y la pantalla se queda siempre encendida. El alcance **todavía no se
-ha medido**.
+usa Wi-Fi y la pantalla se queda siempre encendida. En pruebas en zona urbana se lograron hasta 689 m en línea recta entre el
+gateway y el PagoGotchi con un repetidor ([resultados](../../Experiments.md));
+no es un alcance garantizado.
 
 ## Carga
 
@@ -54,7 +55,7 @@ Usa la partición **por defecto**, igual que el gateway: la licencia de Heltec
 vive en `app1`. Cambia el puerto (`arduino-cli board list`):
 
 ```text
-arduino-cli compile --upload --fqbn "Heltec-esp32:esp32:heltec_wifi_lora_32_V4:CDCOnBoot=cdc,PSRAM=enabled" --port COM8 arduino_code/pagogotchi_repetidor
+arduino-cli compile --upload --fqbn "Heltec-esp32:esp32:heltec_wifi_lora_32_V4:CDCOnBoot=cdc,PSRAM=enabled" --port COM9 arduino_code/pagogotchi_repetidor
 ```
 
 La placa necesita su [licencia de Heltec](../pagogotchi_lora_test/README.md#licencia-heltec);
