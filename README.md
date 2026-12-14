@@ -12,8 +12,8 @@ y pide cobros cuando tiene hambre.
 
 > **Estado actual:** prototipo en desarrollo. Con cobros reales se probaron el
 > QR, la confirmación del pago, el cobro por teléfono, los enlaces de pago, la
-> conciliación y el vencimiento. Con el servidor propio se verificó un cobro QR
-> con su aviso de pago, también a través del repetidor. En **pruebas de distancia**
+> conciliación y el vencimiento. El cobro QR con su aviso de pago se verificó
+> también a través del repetidor. En **pruebas de distancia**
 > en zona urbana, con un repetidor, se lograron hasta **689 m en línea recta**
 > entre el gateway y PagoGotchi ([resultados](Experiments.md)). No es un alcance
 > garantizado.
@@ -236,9 +236,9 @@ py sitio_pagogotchi_admin/servidor.py
 [`servidor_pagogotchi`](servidor_pagogotchi/README.md) es el servidor para varios
 PagoGotchi: guarda el token de Pey, registra la cuenta de cada equipo, crea los
 cobros y avisa los pagos, con un
-[protocolo cifrado](servidor_pagogotchi/PROTOCOLO.md). Las placas ya lo usan. Contra Pey
-real se probó un cobro QR con su aviso; falta probar el resto de las funciones
-a través de este servidor.
+[protocolo cifrado](servidor_pagogotchi/PROTOCOLO.md). Las placas ya lo usan.
+Contra Pey real se probaron el cobro QR con su aviso, el cobro por teléfono, los
+enlaces de pago y la conciliación.
 
 ## Pruebas del proyecto
 
