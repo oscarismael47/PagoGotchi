@@ -32,3 +32,6 @@ CoDi_api/
 
 # Respaldos de la microSD (cobros y telefonos)
 respaldo_sd/
+
+# Audio de Pixabay: su licencia no permite distribuir el archivo suelto
+scripts/mascota/Pato blanco animaciones/cuack*.mp3

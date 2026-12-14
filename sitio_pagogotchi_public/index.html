@@ -17,6 +17,7 @@
     <a href="#gotchi">Gotchi</a>
     <a href="#modelo">Modelo 3D</a>
     <a href="#video">En acción</a>
+    <a href="#pruebas">Pruebas</a>
     <a href="#tecnologia">Tecnología</a>
     <a href="#faq">Preguntas</a>
     <a href="simulador/">Simulador</a>
@@ -171,6 +172,28 @@
   </div>
 </section>
 
+<section class="band light" id="pruebas">
+  <div class="wrap">
+    <h2>Probado en la calle</h2>
+    <p class="sub">Tres pruebas de distancia en una zona urbana, con un repetidor entre el PagoGotchi y el gateway. Las tres salieron bien. Toca un mapa para verlo en grande.</p>
+    <div class="maps">
+      <figure class="map">
+        <a href="img/pruebas/distancia_2.webp" target="_blank"><img src="img/pruebas/distancia_2.webp" width="1600" height="1200" loading="lazy" alt="Mapa satelital de la prueba 2: 689 metros en línea recta entre el gateway y el PagoGotchi, pasando por un repetidor"></a>
+        <figcaption><b>Prueba 2: 689 m</b><span>Gateway → repetidor 325 m · repetidor → PagoGotchi 400 m</span></figcaption>
+      </figure>
+      <figure class="map">
+        <a href="img/pruebas/distancia_3.webp" target="_blank"><img src="img/pruebas/distancia_3.webp" width="1600" height="1200" loading="lazy" alt="Mapa satelital de la prueba 3: 365 metros en línea recta entre el gateway y el PagoGotchi, pasando por un repetidor"></a>
+        <figcaption><b>Prueba 3: 365 m</b><span>Gateway → repetidor 150 m · repetidor → PagoGotchi 215 m</span></figcaption>
+      </figure>
+      <figure class="map">
+        <a href="img/pruebas/distancia_1.webp" target="_blank"><img src="img/pruebas/distancia_1.webp" width="1600" height="1200" loading="lazy" alt="Mapa satelital de la prueba 1: 327 metros en línea recta entre el gateway y el PagoGotchi, pasando por un repetidor"></a>
+        <figcaption><b>Prueba 1: 327 m</b><span>Gateway → repetidor 80 m · repetidor → PagoGotchi 259 m</span></figcaption>
+      </figure>
+    </div>
+    <p class="note dim">Distancias en línea recta, calculadas con las coordenadas GPS de cada punto. Son resultados de estas pruebas, no un alcance garantizado: cambia con edificios, calles y obstáculos.</p>
+  </div>
+</section>
+
 <section class="band dark tech" id="tecnologia">
   <div class="wrap">
     <h2>Por dentro: cómo funciona</h2>
@@ -252,7 +275,7 @@
     <p class="sub">Mira cientos de PagoGotchi cobrando sobre el mapa de León, apaga un gateway y observa cómo cambian las rutas. Es una simulación: todo ocurre en tu navegador y no se mueve dinero.</p>
     <p class="sub">En un entorno real, esta página será el panel para administrar la red: registrar cuentas, enlazar cada PagoGotchi y dar seguimiento a los cobros.</p>
     <p style="text-align:center"><a class="btn" href="simulador/">Abrir el simulador</a></p>
-    <p class="note">En las pruebas actuales, un código de ejemplo de 3 partes tarda unos 5 segundos en llegar, con o sin repetidor. El alcance en la calle todavía se está midiendo.</p>
+    <p class="note">En las pruebas actuales, un código de ejemplo de 3 partes tarda unos 5 segundos en llegar, con o sin repetidor. En la calle hemos logrado hasta 689 m en línea recta con un repetidor (ver <a href="#pruebas" style="color:inherit">pruebas</a>).</p>
   </div>
 </section>
 
@@ -262,7 +285,7 @@
     <p class="sub">Somos transparentes: PagoGotchi es un prototipo en desarrollo.</p>
     <ul class="status">
       <li><b>Probado:</b> cobro con código QR de punta a punta con un pago real, también a través de un repetidor de radio.</li>
-      <li><b>En pruebas:</b> el alcance de la señal en distintos entornos. Aún no lo hemos medido, por eso no prometemos distancias.</li>
+      <li><b>En pruebas:</b> el alcance de la señal. Ya logramos 689 m en línea recta con un repetidor en zona urbana; falta medir otros entornos.</li>
       <li><b>Ya disponible:</b> cobro por teléfono y enlace de pago, además del código QR.</li>
     </ul>
   </div>
@@ -275,7 +298,7 @@
     <details><summary>¿Necesito internet en mi puesto?</summary><p>No. El equipo habla por radio con un punto cercano que sí tiene conexión, y ese punto hace el resto.</p></details>
     <details><summary>¿Cómo paga mi cliente?</summary><p>Escanea el código QR con la app de su banco y confirma el pago con CoDi.</p></details>
     <details><summary>¿Qué es CoDi?</summary><p>Es la plataforma de cobros digitales del sistema financiero mexicano: transferencias directas entre cuentas, con un código QR o una solicitud al celular.</p></details>
-    <details><summary>¿Hasta dónde llega la señal?</summary><p>Depende del entorno (edificios, calles, obstáculos). Estamos midiendo el alcance real y lo publicaremos cuando lo tengamos.</p></details>
+    <details><summary>¿Hasta dónde llega la señal?</summary><p>Depende del entorno (edificios, calles, obstáculos). En nuestras pruebas en zona urbana, con un repetidor, funcionó hasta 689 m en línea recta entre el gateway y el PagoGotchi. No es una distancia garantizada.</p></details>
     <details><summary>¿Qué pasa si no hay un punto con internet cerca?</summary><p>Sin ese punto no se pueden generar cobros nuevos, pero sigues viendo tu historial y reportes, y puedes marcar cobros manualmente.</p></details>
     <details><summary>¿Y si pierdo el equipo?</summary><p>Se puede desactivar desde el servidor, y no guarda claves de tu banco.</p></details>
     <details><summary>¿Qué tecnología de radio usa?</summary><p>LoRa, en la banda de 915 MHz, con chips SX1262 en una placa Heltec con ESP32. Es una radio de baja velocidad y gran alcance: manda mensajes pequeños, no video ni imágenes.</p></details>
