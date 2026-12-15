@@ -16,7 +16,7 @@
       <a href="#equipos" data-tab="equipos">Equipos</a>
       <a href="#cobros" data-tab="cobros">Cobros</a>
     </nav>
-    <span class="tag" id="mode-tag">Simulación · no usa Pey ni mueve dinero</span>
+    <span class="tag" id="mode-tag">Simulación · no usa pagos reales ni mueve dinero</span>
   </header>
 
   <p id="message" role="status" hidden></p>
@@ -89,6 +89,10 @@
         <label><input type="checkbox" data-layer="server" checked>
           <canvas data-icon="server" aria-hidden="true"></canvas>Servidores</label>
       </fieldset>
+      <p class="note supuestos">Los alcances, las pérdidas, la ubicación de las
+        antenas y los tiempos de esta simulación son <strong>supuestos</strong>, no
+        mediciones. Lo medido hasta hoy en la calle: hasta 689 m en línea recta con un
+        repetidor, en zona urbana; no es una distancia garantizada.</p>
       <dl class="stats" id="stats"></dl>
       <div class="network">
         <div class="map">
@@ -128,8 +132,8 @@
     <section data-view="cuentas" hidden>
       <h1>Cuentas bancarias</h1>
       <p class="note">Cada cuenta recibe un ID propio. En esta simulación apruebas
-        o rechazas la cuenta; en Pey real la revisión puede tardar hasta 5 días hábiles.
-        Usa solo cuentas de ejemplo.</p>
+        o rechazas la cuenta; en un entorno real la revisión puede tardar hasta
+        5 días hábiles. Usa solo cuentas de ejemplo.</p>
       <p class="note" id="local-note" hidden><strong>Demostración en tu navegador.</strong>
         Lo que escribas aquí (cuentas, CLABE, equipos) vive solo en esta pestaña: no se
         envía a ningún servidor y se pierde al recargar la página.</p>

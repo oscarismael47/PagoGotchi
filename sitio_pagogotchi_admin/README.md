@@ -177,6 +177,8 @@ Antes de publicarlo:
   proveedor de mosaicos propio.
 - **No publiques `servidor_pagogotchi`:** es otro servidor, con el token de Pey y
   las claves de los equipos.
+- La página no nombra al proveedor de pagos, igual que el resto del sitio
+  público: si agregas textos visibles, di «el proveedor de pagos».
 - Si cambias una regla en `servidor.py`, cámbiala también en `respaldo.js` y
   corre `node --test sitio_pagogotchi_admin/pruebas_respaldo.js`.
 
@@ -209,7 +211,8 @@ repetidor, llegó hasta 689 m en línea recta entre el gateway y el PagoGotchi
 ([resultados](../Experiments.md)).
 El simulador empieza con 1.5 km hacia un PagoGotchi y 3 km entre antenas. Es un
 supuesto optimista para la ciudad, que exige antenas en alto; ambos valores se
-pueden cambiar.
+pueden cambiar. La página lo avisa en una nota sobre las estadísticas, junto con
+la distancia medida (689 m): actualízala en `public/index.html` si se mide otra.
 
 ### Resultados del modelo
 

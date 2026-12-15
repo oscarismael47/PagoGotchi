@@ -820,7 +820,7 @@
       }
       session.paid = true;
       this.noteServer(session.server,
-        `Pey avisa (simulado): ${session.chargeId} pagado`);
+        `El proveedor de pagos avisa (simulado): ${session.chargeId} pagado`);
       this.sendNotice(session, session.route);
       // Sin confirmacion, repite el aviso por las rutas que se conocen.
       for (const delay of [8000, 18000]) {

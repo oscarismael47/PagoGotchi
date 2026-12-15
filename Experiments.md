@@ -282,27 +282,28 @@ Todo es simulado: no llama a Pey ni usa las placas.
   automáticos. El enlace solo cobra a la cuenta principal, porque
   Pey no permite indicar la cuenta que lo recibe.
 
-Resultados del modelo (alcance supuesto de 1.5 km hacia un PagoGotchi y 3 km entre
+Resultados del modelo (20 minutos simulados, promedio de tres corridas, con las
+tramas del protocolo 3; alcance supuesto de 1.5 km hacia un PagoGotchi y 3 km entre
 antenas, un cobro por equipo cada 7 minutos, 8 canales):
 
 | Equipos y radio | Cobros entregados | Tiempo medio de entrega |
 |---|---|---|
-| 600, 500 kHz | 98 % | 11 s |
-| 1000, 500 kHz | 95 % | 11 s |
-| 1500, 500 kHz | 92 % | 13 s |
+| 600, 500 kHz | 97 % | 10 s |
+| 1000, 500 kHz | 95 % | 12 s |
+| 1500, 500 kHz | 91 % | 14 s |
 | 600, 125 kHz | 81 % | 20 s |
 
 El límite principal son los gateways, que no escuchan mientras transmiten. Estas
-cifras dependen del modelo y falta compararlas con mediciones reales. Las fuentes
-sobre alcance están en el
+cifras dependen del modelo y falta compararlas con mediciones reales; se repiten con
+`sitio_pagogotchi_admin/modelo.js`. Las fuentes sobre alcance están en el
 [README del sitio](sitio_pagogotchi_admin/README.md#alcance-de-lora).
 
 **Por revisar:** el firmware usa un solo canal de 125 kHz y la norma mexicana
 IFT-008-2015 para 902–928 MHz pide salto de frecuencia o un ancho mínimo de
 500 kHz para equipos de espectro disperso.
 
-Pendiente: conectar las placas con el servidor, la clave por equipo, el registro
-real en Pey y los webhooks.
+Pendiente: el registro real en Pey y los webhooks. Conectar las placas con el
+servidor y dar una clave a cada equipo se hizo en la continuación siguiente.
 
 **Continuación: servidor y protocolo 3**
 
@@ -327,9 +328,9 @@ enlace siguió funcionando tras reiniciar el servidor y ambas placas.
 real se creó desde PagoGotchi un QR de $0.01 y se pagó. El servidor detectó el pago
 unos 3 s después y PagoGotchi confirmó el aviso en el segundo envío.
 
-Pendiente: probar contra Pey real el cobro por teléfono, el enlace, la
-conciliación y el registro de cuenta; registrar la cuenta desde el equipo y
-publicar el servidor con HTTPS.
+Ya se probaron también contra Pey real el cobro por teléfono, el enlace de pago y
+la conciliación. Pendiente: probar contra Pey real el registro de cuenta,
+registrar la cuenta desde el equipo y publicar el servidor con HTTPS.
 
 **Pruebas de distancia con repetidor:** tres recorridos con el enlace PagoGotchi ↔
 repetidor ↔ gateway, los tres con resultado correcto. Las distancias son en línea

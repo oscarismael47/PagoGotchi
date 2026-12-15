@@ -47,7 +47,7 @@
       if (response.ok && type.includes('json')) return;
     } catch { /* sin servidor: archivos estaticos o abierto desde un archivo */ }
     local = new window.PagoGotchiLocal.LocalStore();
-    $('#mode-tag').textContent = 'Demostración en tu navegador · no se guarda nada ni se usa Pey';
+    $('#mode-tag').textContent = 'Demostración en tu navegador · no se guarda nada ni hay pagos reales';
     $('#local-note').hidden = false;
   }
 
@@ -384,7 +384,7 @@
       field('Mensajes recibidos', () => String(node.counters.received));
       content.push(el('p', { className: 'note' },
         'Atiende los gateways de su zona y consulta las cuentas en el servidor ' +
-        'central. Pey está simulado.'), list,
+        'central. El proveedor de pagos está simulado.'), list,
         el('div', { className: 'row' },
           button('Centrar', () => map.centerOn(node))));
       panel.entries = () => node.log;
