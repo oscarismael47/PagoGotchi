@@ -15,8 +15,9 @@
       <a href="#cuentas" data-tab="cuentas">Cuentas</a>
       <a href="#equipos" data-tab="equipos">Equipos</a>
       <a href="#cobros" data-tab="cobros">Cobros</a>
+      <a href="#preguntas" data-tab="preguntas">Preguntas</a>
     </nav>
-    <span class="tag" id="mode-tag">Simulación · no usa Pey ni mueve dinero</span>
+    <span class="tag" id="mode-tag">Simulación · no usa pagos reales ni mueve dinero</span>
   </header>
 
   <p id="message" role="status" hidden></p>
@@ -89,6 +90,10 @@
         <label><input type="checkbox" data-layer="server" checked>
           <canvas data-icon="server" aria-hidden="true"></canvas>Servidores</label>
       </fieldset>
+      <p class="note supuestos">Los alcances, las pérdidas, la ubicación de las
+        antenas y los tiempos de esta simulación son <strong>supuestos</strong>, no
+        mediciones. Lo medido hasta hoy en la calle: hasta 689 m en línea recta con un
+        repetidor, en zona urbana; no es una distancia garantizada.</p>
       <dl class="stats" id="stats"></dl>
       <div class="network">
         <div class="map">
@@ -128,8 +133,8 @@
     <section data-view="cuentas" hidden>
       <h1>Cuentas bancarias</h1>
       <p class="note">Cada cuenta recibe un ID propio. En esta simulación apruebas
-        o rechazas la cuenta; en Pey real la revisión puede tardar hasta 5 días hábiles.
-        Usa solo cuentas de ejemplo.</p>
+        o rechazas la cuenta; en un entorno real la revisión puede tardar hasta
+        5 días hábiles. Usa solo cuentas de ejemplo.</p>
       <p class="note" id="local-note" hidden><strong>Demostración en tu navegador.</strong>
         Lo que escribas aquí (cuentas, CLABE, equipos) vive solo en esta pestaña: no se
         envía a ningún servidor y se pierde al recargar la página.</p>
@@ -191,6 +196,21 @@
           <th>Monto</th><th>Estado</th><th>Gateway</th><th>Repetidos</th></tr></thead>
         <tbody id="charges"></tbody>
       </table></div>
+    </section>
+
+    <section data-view="preguntas" hidden>
+      <h1>Preguntas frecuentes</h1>
+      <div class="faq">
+      <details><summary>¿Qué es esta página?</summary><p>Un panel de demostración de la red de PagoGotchi: un mapa de León, Gto., con equipos, repetidores y gateways simulados, las cuentas que cobran, los equipos y los cobros. Es una simulación: no usa pagos reales ni mueve dinero.</p></details>
+      <details><summary>¿Cómo viaja un cobro?</summary><p>El PagoGotchi manda el monto por radio LoRa, directo a un gateway o pasando por repetidores. El gateway lo lleva por internet al servidor, que pide el código QR al proveedor de pagos y lo regresa por el mismo camino. Cuando el cliente paga, el aviso de pago hace el viaje de vuelta hasta el equipo. Los mensajes van cifrados de extremo a extremo: ni los repetidores ni los gateways pueden leerlos.</p></details>
+      <details><summary>¿Qué es cada cosa del mapa?</summary><p>Cada pato es un PagoGotchi (su nivel sube con los cobros pagados). Los repetidores fijos solo reenvían mensajes. Los gateways tienen internet y conectan la red con el servidor. Los servidores de zona atienden a los gateways de su parte de la ciudad. Puedes prender o apagar cada tipo en las casillas del mapa.</p></details>
+      <details><summary>¿Qué pasa si un repetidor o un gateway falla?</summary><p>Apágalo en el mapa y mira cómo cambia la ruta: los mensajes buscan otro camino con el mismo reenvío, y si no lo hay el cobro se reintenta y puede fallar. Cada reintento permite un salto más, hasta 4 saltos.</p></details>
+      <details><summary>¿Los alcances y las pérdidas son reales?</summary><p>No. Los alcances, las pérdidas, la ubicación de las antenas y los tiempos son supuestos de la simulación, no mediciones. Lo medido hasta hoy en la calle es una distancia de hasta 689 m en línea recta con un repetidor, en zona urbana, y no es una distancia garantizada.</p></details>
+      <details><summary>¿Por qué una sola cuenta cobra con enlace?</summary><p>Es una regla de la demostración: la cuenta principal es la única que puede generar enlaces de pago. Las demás cobran con código QR o por teléfono.</p></details>
+      <details><summary>¿Qué significan los estados de una cuenta?</summary><p>Pendiente: espera revisión. En proceso: se está revisando. Activa: ya puede cobrar. Rechazada: no pasó la revisión. En un entorno real la revisión puede tardar hasta 5 días hábiles.</p></details>
+      <details><summary>¿Cuánto dura un cobro y qué significan sus estados?</summary><p>Un cobro está Pendiente hasta que se paga o se vence. Pagado quiere decir que el aviso de pago llegó. Vencido quiere decir que pasaron 10 minutos sin pago.</p></details>
+      <details><summary>¿Se guarda algo de lo que hago aquí?</summary><p>Con el servidor local, las cuentas, los equipos y los cobros se guardan en una base de datos de tu computadora, a la que solo se entra desde tu misma máquina. En la versión publicada en internet todo vive en la memoria de la pestaña y se pierde al recargar. En ambos casos nunca se muestra una CLABE completa, solo los últimos 4 dígitos.</p></details>
+      </div>
     </section>
   </main>
 

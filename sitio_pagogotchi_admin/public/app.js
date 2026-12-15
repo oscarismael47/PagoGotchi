@@ -47,7 +47,7 @@
       if (response.ok && type.includes('json')) return;
     } catch { /* sin servidor: archivos estaticos o abierto desde un archivo */ }
     local = new window.PagoGotchiLocal.LocalStore();
-    $('#mode-tag').textContent = 'Demostración en tu navegador · no se guarda nada ni se usa Pey';
+    $('#mode-tag').textContent = 'Demostración en tu navegador · no se guarda nada ni hay pagos reales';
     $('#local-note').hidden = false;
   }
 
@@ -158,7 +158,8 @@
       if (!linked.has(device.accountId)) linked.set(device.accountId, []);
       linked.get(device.accountId).push(device.name);
     }
-    const rows = filtered('account', data.accounts,
+    // La cuenta principal sigue activa, pero no se lista en esta tabla.
+    const rows = filtered('account', data.accounts.filter((account) => !account.principal),
       (account) => `${account.id} ${account.alias}`).map((account) => {
       const path = `/api/cuentas/${account.id}`;
       const actions = el('div', { className: 'actions' });
@@ -384,7 +385,7 @@
       field('Mensajes recibidos', () => String(node.counters.received));
       content.push(el('p', { className: 'note' },
         'Atiende los gateways de su zona y consulta las cuentas en el servidor ' +
-        'central. Pey está simulado.'), list,
+        'central. El proveedor de pagos está simulado.'), list,
         el('div', { className: 'row' },
           button('Centrar', () => map.centerOn(node))));
       panel.entries = () => node.log;
@@ -479,7 +480,7 @@
 
   function route() {
     const [tab, id] = location.hash.slice(1).split('/');
-    const current = ['red', 'cuentas', 'equipos', 'cobros'].includes(tab) ? tab : 'red';
+    const current = ['red', 'cuentas', 'equipos', 'cobros', 'preguntas'].includes(tab) ? tab : 'red';
     for (const view of document.querySelectorAll('[data-view]')) {
       view.hidden = view.dataset.view !== current;
     }

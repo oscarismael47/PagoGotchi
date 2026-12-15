@@ -55,6 +55,11 @@ h1 { margin: 8px 0; font-size: 20px; }
 h2 { margin: 18px 0 8px; font-size: 16px; }
 h3 { margin: 0 0 2px; font-size: 16px; }
 .note { max-width: 70ch; color: var(--muted); }
+.faq { max-width: 80ch; display: grid; gap: 8px; }
+.faq details { background: var(--card); border: 1px solid var(--edge); border-radius: 8px; padding: 10px 14px; }
+.faq summary { cursor: pointer; font-weight: 600; }
+.faq details[open] summary { margin-bottom: 6px; }
+.faq p { margin: 0; color: var(--muted); line-height: 1.5; }
 #message {
   position: fixed;
   z-index: 5;
@@ -213,3 +218,11 @@ code { font-family: ui-monospace, Consolas, monospace; }
 .layers legend { float: left; margin-right: 20px; padding: 0; color: var(--muted); }
 .layers label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .layers canvas { width: 24px; height: 24px; }
+.supuestos {
+  max-width: 110ch;
+  margin: 10px 0 0;
+  padding: 4px 10px;
+  border-left: 3px solid var(--yellow);
+  font-size: 13px;
+}
+.supuestos strong { color: var(--text); }
