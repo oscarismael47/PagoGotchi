@@ -158,7 +158,8 @@
       if (!linked.has(device.accountId)) linked.set(device.accountId, []);
       linked.get(device.accountId).push(device.name);
     }
-    const rows = filtered('account', data.accounts,
+    // La cuenta principal sigue activa, pero no se lista en esta tabla.
+    const rows = filtered('account', data.accounts.filter((account) => !account.principal),
       (account) => `${account.id} ${account.alias}`).map((account) => {
       const path = `/api/cuentas/${account.id}`;
       const actions = el('div', { className: 'actions' });
@@ -479,7 +480,7 @@
 
   function route() {
     const [tab, id] = location.hash.slice(1).split('/');
-    const current = ['red', 'cuentas', 'equipos', 'cobros'].includes(tab) ? tab : 'red';
+    const current = ['red', 'cuentas', 'equipos', 'cobros', 'preguntas'].includes(tab) ? tab : 'red';
     for (const view of document.querySelectorAll('[data-view]')) {
       view.hidden = view.dataset.view !== current;
     }
