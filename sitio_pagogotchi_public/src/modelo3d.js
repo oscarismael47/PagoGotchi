@@ -107,7 +107,6 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
   const addAsm = (obj, z0, dz) => { obj.position.z = z0; scene.add(obj); assemblies.push({ obj, z0, dz }); return obj; };
 
   const caseMat = new THREE.MeshPhysicalMaterial({ color: 0x4b5566, roughness: 0.55, metalness: 0.05, clearcoat: 0.25, clearcoatRoughness: 0.5 });
-  const darkMat = std(0x232831, 0.7, 0.1);
   const silver = () => std(0xc9ced6, 0.3, 0.9);
   const black = () => std(0x1a1a1a, 0.7, 0.1);
 
@@ -117,7 +116,6 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
     const shape = withHole(roundRect(148 - 2, 84 - 2, 7), 94 + 2, 62 + 2, 2);
     const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.4, bevelEnabled: true, bevelThickness: 1, bevelSize: 1, bevelSegments: 3, curveSegments: 14 });
     bezel.add(shade(new THREE.Mesh(geo, caseMat)));
-    for (let i = 0; i < 4; i++) bezel.add(at(box(1.4, 15, 1.2, darkMat), 57 + i * 3.3, -22, 1.2)); // rejilla de la bocina
   }
   const shell = new THREE.Group();
   {
