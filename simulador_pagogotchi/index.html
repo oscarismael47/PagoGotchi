@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulador de PagoGotchi</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #070a1a; color: #f4f6ff;
+         font: 15px/1.45 "Helvetica Neue", Helvetica, Arial, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 40px;
+         display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
+  h1 { grid-column: 1 / -1; margin: 0; font-size: 26px; }
+  h1 b { color: #3df2b0; }
+  h1 span { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; color: #929ed0; }
+  .equipo { background: #161d3f; border: 2px solid #364286; border-radius: 22px; padding: 22px;
+            box-shadow: 0 20px 60px #0008; }
+  .marco { background: #000; border-radius: 6px; padding: 0; line-height: 0; position: relative; }
+  canvas { width: 100%; height: auto; aspect-ratio: 3 / 2; display: block; border-radius: 4px;
+           touch-action: manipulation; cursor: pointer; transition: filter .2s; }
+  .pie { display: flex; gap: 10px; margin-top: 16px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; border: 1px solid #364286; background: #222c5c; color: #f4f6ff;
+           border-radius: 10px; padding: 9px 14px; cursor: pointer; }
+  button:hover { border-color: #929ed0; }
+  button.primario { background: #ffc83d; border-color: #ffc83d; color: #080a18; }
+  button.peligro { color: #ff6b7a; border-color: #ff6b7a66; }
+  aside { display: flex; flex-direction: column; gap: 16px; }
+  section { background: #101531; border: 1px solid #28316a; border-radius: 14px; padding: 14px 16px; }
+  h2 { margin: 0 0 10px; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; color: #929ed0; }
+  section .fila { display: flex; flex-wrap: wrap; gap: 8px; }
+  label { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: #d6dcff; }
+  p, li { color: #b8c0ea; margin: 0 0 8px; font-size: 14px; }
+  ul { padding-left: 18px; margin: 0; }
+  kbd { background: #222c5c; border: 1px solid #364286; border-radius: 5px; padding: 0 6px; font: 12px monospace; color: #f4f6ff; }
+  #registro { max-height: 190px; overflow: auto; font: 12px/1.5 Consolas, monospace; color: #929ed0; }
+  .nota { grid-column: 1 / -1; font-size: 13px; color: #7f8ac0; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1><b>Pago</b>Gotchi · simulador<span>Copia web de la aplicación del equipo (Heltec V4 + pantalla táctil de 480 × 320). Tócala como si fuera la real.</span></h1>
+
+  <div>
+    <div class="equipo">
+      <div class="marco"><canvas id="pantalla" aria-label="Pantalla de PagoGotchi"></canvas></div>
+      <div class="pie">
+        <button id="encender" class="primario">Encender</button>
+        <span style="color:#929ed0">Teclado: <kbd>0-9</kbd> dígitos · <kbd>Retroceso</kbd> borrar · <kbd>Enter</kbd> confirmar · <kbd>Esc</kbd> inicio</span>
+      </div>
+    </div>
+  </div>
+
+  <aside>
+    <section>
+      <h2>Lo que haría el cliente y el servidor</h2>
+      <div class="fila">
+        <button id="pagar">El cliente paga</button>
+        <button id="vencer">Vencer el cobro</button>
+      </div>
+      <label><input type="checkbox" id="caido"> Gateway sin respuesta</label>
+      <label><input type="checkbox" id="usb"> Conectado a una computadora (USB)</label>
+    </section>
+    <section>
+      <h2>Datos del simulador</h2>
+      <div class="fila">
+        <button id="ejemplo">Agregar cobros de ejemplo</button>
+        <button id="borrar" class="peligro">Borrar todo</button>
+      </div>
+      <p style="margin-top:10px">Los cobros se guardan en este navegador, como la microSD del equipo (los de modo demo, aparte).</p>
+    </section>
+    <section>
+      <h2>Registro</h2>
+      <div id="registro"></div>
+    </section>
+    <section>
+      <h2>Cómo probarlo</h2>
+      <ul>
+        <li>Con el modo <b>SIMUL</b> (el de siempre) el cobro queda esperando: usa <i>El cliente paga</i> para que el servidor avise.</li>
+        <li>En <i>Ajustes → Modo demo</i> el pago llega solo a los ~10 s, como en el equipo.</li>
+        <li>Con el cobro por teléfono o el QR en pantalla prueba <i>Vencer el cobro</i> y <i>Gateway sin respuesta</i>.</li>
+        <li>Sin tocar nada por 60 s Gotchi se duerme.</li>
+      </ul>
+    </section>
+  </aside>
+
+  <p class="nota">Todo es simulado: no llama a Pey, no usa LoRa y los QR son de demostración (no se pueden pagar). Las pantallas, textos y reglas siguen a <code>arduino_code/pagogotchi_app</code>.</p>
+</main>
+<script src="qr.js"></script>
+<script src="cuack.js"></script>
+<script src="sim.js"></script>
+</body>
+</html>

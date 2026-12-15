@@ -5,14 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PagoGotchi · Cobra sin internet: QR, teléfono o enlace</title>
 <meta name="description" content="PagoGotchi es un cobrador de bolsillo con un patito de mascota: cobra con código QR, por teléfono o con enlace de pago, sin que tu negocio necesite internet.">
+<meta name="theme-color" content="#0d1530">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="img/favicon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="canonical" href="https://oscarismael47.github.io/PagoGotchi/">
+<!-- Vista previa al compartir el enlace. Estas direcciones van completas a propósito: los chats y redes no resuelven rutas relativas. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="PagoGotchi">
+<meta property="og:locale" content="es_MX">
+<meta property="og:url" content="https://oscarismael47.github.io/PagoGotchi/">
+<meta property="og:title" content="PagoGotchi · Cobra sin internet: QR, teléfono o enlace">
+<meta property="og:description" content="PagoGotchi es un cobrador de bolsillo con un patito de mascota: cobra con código QR, por teléfono o con enlace de pago, sin que tu negocio necesite internet.">
+<meta property="og:image" content="https://oscarismael47.github.io/PagoGotchi/img/vista_previa.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="PagoGotchi: el equipo con su pantalla táctil y Gotchi, un patito blanco, junto al lema «Cobra como quieras, aunque no haya internet».">
+<meta name="twitter:card" content="summary_large_image">
+<script>document.documentElement.classList.add('js')</script>
 <link rel="stylesheet" href="estilos.css">
 </head>
 <body>
 <div id="inicio"></div>
 <header class="nav">
   <a class="brand" href="#inicio"><img src="img/pato6.png" alt="" width="34" height="44"> PagoGotchi</a>
-  <nav>
+  <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="menu" aria-label="Abrir el menú"><span aria-hidden="true"></span></button>
+  <nav id="menu" aria-label="Secciones de la página">
     <a href="#como">Cómo funciona</a>
+    <a href="#pruebalo">Pruébalo</a>
     <a href="#para-quien">Para quién</a>
     <a href="#gotchi">Gotchi</a>
     <a href="#modelo">Modelo 3D</a>
@@ -76,6 +97,19 @@
       <li><img src="img/13_codigo_qr.gif" alt="Gotchi mostrando un código QR" loading="lazy"><span class="num">3</span><h3>Tu cliente escanea</h3><p>Con la app de su banco, vía CoDi.</p></li>
       <li><img src="img/06_cobro.gif" alt="Gotchi celebrando un pago" loading="lazy"><span class="num">4</span><h3>Gotchi celebra</h3><p>Cobro confirmado y guardado.</p></li>
     </ol>
+  </div>
+</section>
+
+<section class="band mint" id="pruebalo">
+  <div class="wrap">
+    <h2>Pruébalo tú mismo</h2>
+    <p class="sub">Este es PagoGotchi funcionando en modo de demostración: toca la pantalla como si fuera el equipo. Nada es real y no se cobra a nadie.</p>
+    <div class="pg-case">
+      <button type="button" class="pg-power" id="pgPower" role="switch" aria-checked="false" aria-label="Encender o apagar PagoGotchi"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 3v8" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M6.6 6.8a8 8 0 1 0 10.8 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button>
+      <div class="pg-screen"><canvas id="pantalla" width="960" height="640" aria-label="Pantalla de PagoGotchi: tócala para usarla"></canvas></div>
+    </div>
+    <p class="pg-nota" id="pgNota" role="status" aria-live="polite" data-kind="busy"><span class="dot" aria-hidden="true"></span><span class="txt">Cargando el simulador…</span></p>
+    <noscript><p class="note dim">El simulador necesita JavaScript. Actívalo para probar la pantalla de PagoGotchi.</p></noscript>
   </div>
 </section>
 
@@ -287,6 +321,7 @@
       <li><b>Probado:</b> cobro con código QR de punta a punta con un pago real, también a través de un repetidor de radio.</li>
       <li><b>En pruebas:</b> el alcance de la señal. Ya logramos 689 m en línea recta con un repetidor en zona urbana; falta medir otros entornos.</li>
       <li><b>Ya disponible:</b> cobro por teléfono y enlace de pago, además del código QR.</li>
+      <li><b>Por probar:</b> varios equipos a la vez, otros entornos con y sin repetidor y cuánto dura la batería.</li>
     </ul>
   </div>
 </section>
@@ -327,7 +362,7 @@
 </section>
 
 <section class="final">
-  <img src="img/pato1.png" alt="" width="120">
+  <img src="img/pato1.png" alt="" width="120" loading="lazy">
   <h2>Que el internet no frene tu próxima venta</h2>
   <a class="btn" href="#inicio">Volver arriba</a>
 </section>
@@ -337,7 +372,8 @@
   <p>PagoGotchi es un proyecto independiente. No está afiliado a Banxico ni a ningún banco. CoDi es una marca de su titular.</p>
 </footer>
 
-<script src="modelo3d.js"></script>
+<script>window.PAGOGOTCHI_EMBED = true;</script>
+<!-- El simulador (pantalla/) y el modelo 3D (modelo3d.js) los carga app.js cuando su sección se acerca a la pantalla. -->
 <script src="app.js"></script>
 </body>
 </html>
